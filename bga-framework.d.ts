@@ -1,5 +1,7 @@
 type ElementOrId = Element | string;
 
+type BgaLibraryName = 'bga-animations' | 'bga-autofit' | 'bga-cards' | 'bga-dice' | 'bga-jump-to' | 'bga-score-sheet' | 'bga-zoom';
+
 declare const define: Function;
 
 declare const ebg: {
@@ -48,10 +50,10 @@ declare const g_tutorialwritten: Object | undefined;
 declare function _(str: string): string;
 
 /**
- * Get an HTML element using its "id" attribute. 
- * @param text element id
+ * Alias for `dojo.byId`. Pass an element through unchanged, or look up an
+ * element by its ID. An ID with no match returns `null`.
  */
-declare function $(text: ElementOrId): HTMLElement;
+declare const $: Dojo['byId'];
 
 /**
  * Loads a versionned BGA game lib.
@@ -59,14 +61,14 @@ declare function $(text: ElementOrId): HTMLElement;
  * @param name the name of the lib, usually prefixed by `bga-`
  * @param version the version, either taking the last available version `1.x` or a fixed version `1.0.0`
  */
-declare function getLibUrl(name: string, version: string): string;
+declare function getLibUrl(name: BgaLibraryName, version: string): string;
 
 /**
  * Loads a versionned ESM lib.
  * 
  * Example of usage: `const BgaAnimations = await importEsmLib('bga-animations', '1.x');`
  */
-declare function importEsmLib(name: string, version: string): Promise<any>;
+declare function importEsmLib(name: BgaLibraryName, version: string): Promise<any>;
 
 /**
  * Loads Dojo (UMD) libs.
@@ -131,6 +133,18 @@ declare class GameNotifQueue {
   setIgnoreNotificationCheck(notif_type: string, predicate: (notif: object) => boolean): void;
 }
 
+interface AddActionButtonParams {
+  color?: 'primary' | 'secondary' | 'alert';
+  id?: string;
+  classes?: string | string[];
+  destination?: HTMLElement;
+  title?: string;
+  disabled?: boolean;
+  tooltip?: string;
+  confirm?: string | (() => string | undefined | null); 
+  autoclick?: boolean | { abortSignal?: AbortSignal, pausable?: boolean };
+}
+
 declare class StatusBar {
   /**
    * Set the title displayed on the status bar. Il will automatically apply styling on `${you}`, `${actplayer}`, or any variable passed in args (for example, entering state args).
@@ -145,7 +159,7 @@ declare class StatusBar {
    * 
    * @param {string} label the button text
    * @param {Function} callback the function to trigger when clicked
-   * @param {Object} params the optional parameters, by default { color: 'primary', id: null, classes: '', destination: document.getElementById('generalactions'), title: undefined, disabled: false, tooltip: undefined, confirm: undefined, autoclick: false }. 
+   * @param {AddActionButtonParams} params the optional parameters, by default { color: 'primary', id: null, classes: '', destination: document.getElementById('generalactions'), title: undefined, disabled: false, tooltip: undefined, confirm: undefined, autoclick: false }. 
    *   `color` can be primary (default) (blue), secondary (gray), alert (red)
    *   `id` is the id to set. If null/undefined, the button will not have an id, but you can still manipulate it by storing the reference to the DOM Element returned by the function
    *   `classes` can be a string or an array, so `'disabled blinking'` and `['disabled', 'blinking']` are both possible.
@@ -158,17 +172,7 @@ declare class StatusBar {
    * 
    * @returns the button DOM element
    */
-  addActionButton(label: string, callback: Function, params?: {
-    color?: 'primary' | 'secondary' | 'alert';
-    id?: string;
-    classes?: string | string[];
-    destination?: HTMLElement;
-    title?: string;
-    disabled?: boolean;
-    tooltip?: string;
-    confirm?: string | (() => string | undefined | null); 
-    autoclick?: boolean | { abortSignal?: AbortSignal, pausable?: boolean };
-  }): HTMLButtonElement;
+  addActionButton(label: string, callback: Function, params?: AddActionButtonParams): HTMLButtonElement;
 
   /**
    * Remove all buttons on the status bar
@@ -389,21 +393,23 @@ declare class Players<P extends Player = Player> {
   getPlayerIdByNo(playerNo: number): number;
 }
 
+interface PerformActionParams {
+  lock?: boolean;
+  checkAction?: boolean;
+  checkPossibleActions?: boolean; 
+  ignoreDefaultErrorHandler?: boolean;
+}
+
 declare class Actions {
   /**
    * Trigger an ajax call for a game action.
    *
    * @param {string} action the action name
    * @param {Object} args the action arguments
-   * @param {Object} params the call parameters, by default { lock: true, checkAction: true, checkPossibleActions: false, ignoreDefaultErrorHandler: false }. Must be overriden to disable interface lock, or to disable checkAction.
+   * @param {PerformActionParams} params the call parameters, by default { lock: true, checkAction: true, checkPossibleActions: false, ignoreDefaultErrorHandler: false }. Must be overriden to disable interface lock, or to disable checkAction.
    * @returns Promise of the ajax call, or undefined if there is no call (prevented by checkAction/checkPossibleActions)
    */
-  performAction(action: string, args?: any, params?: {
-    lock?: boolean;
-    checkAction?: boolean;
-    checkPossibleActions?: boolean; 
-    ignoreDefaultErrorHandler?: boolean;
-  }): Promise<any>;
+  performAction(action: string, args?: any, params?: PerformActionParams): Promise<any>;
 
   /**
    * Check if player can do the specified action by taking into account:
@@ -738,6 +744,14 @@ declare class PlayerPanels {
   }): void;
 }
 
+interface GenericDialogParams {
+  id?: string;
+  beforeShow?: (dialog: PopinDialog) => void;
+  maxWidth?: number;
+  hideCloseIcon?: boolean;
+  closeOnOverlayClick?: boolean;
+}
+
 declare class Dialogs {
   /**
    * Show an information message during few seconds on page head
@@ -750,6 +764,31 @@ declare class Dialogs {
    * Shows predefined user error that move is unauthorized now.
    */
   showMoveUnauthorized(): void;
+
+  /**
+   * Show a dialog with custom HTML. Translate the title and content.
+   * The promise resolves when the dialog is hidden or destroyed.
+   *
+   * @param {string} title dialog title
+   * @param {string} content dialog HTML
+   * @param {GenericDialogParams} params optional dialog settings
+   * @param {string} params.id unique dialog id (automatically generated if omitted)
+   * @param {Function} params.beforeShow called with the dialog before showing it, for example to populate its content
+   * @param {number} params.maxWidth maximum width in pixels
+   * @param {boolean} params.hideCloseIcon hide the default close icon (default false)
+   * @param {boolean} params.closeOnOverlayClick close when the overlay is clicked (default true; always false when hideCloseIcon is true)
+   * @return {Promise<void>} resolves when the dialog closes
+   */
+  generic(title: string, content: string, params?: GenericDialogParams): Promise<void>;
+
+  /**
+   * Display an information message in a popin.
+   *
+   * @param {string} text message shown to the user, use _() to translate
+   * @param {string} title title of the popin, use _() to translate
+   * @return {Promise<void>} resolves when the user clicks Ok
+   */
+  info(text: string, title: string): Promise<void>;
 
   /**
    * When an important action with a lot of consequences is triggered by the player, you may want to propose a confirmation dialog. 
@@ -769,6 +808,13 @@ declare class Dialogs {
   multipleChoice(text: string, choices: { [value: number]: string }): Promise<string | null>;
 }
 
+interface StateClass<TArgs> {
+  onEnteringState?(args: TArgs, isCurrentPlayerActive: boolean): void;
+  onLeavingState?(args: TArgs, isCurrentPlayerActive: boolean): void;
+  onPlayerActivationChange?(args: TArgs, isCurrentPlayerActive: boolean): void;
+  args?: TArgs;
+}
+
 declare class States {
     /**
      * Set a logger to log entering/leaving state.
@@ -785,17 +831,17 @@ declare class States {
      * The state instance can declare `onEnteringState` / `onLeavingState` / `onPlayerActivationChange` and can access a property called `args` that is automatically filled.
      * 
      * @param {string|number} stateIdOrName the name (or id) of the state
-     * @param {Object} stateClass the instanciated state class
+     * @param {StateClass<any>} stateClass the instanciated state class
      */
-    register(stateIdOrName: string|number, stateClass: Object): void;
+    register(stateIdOrName: string|number, stateClass: StateClass<any>): void;
 
     /**
      * Get a state class by state name
      * 
      * @param {string} stateName state name
-     * @returns {Object} the instanciated state class
+     * @returns {StateClass<any>} the instanciated state class
      */
-    getStateClass(stateName: string): Object;
+    getStateClass(stateName: string): StateClass<any>;
 
     /**
      * Get the current main state name (ignore private states)
@@ -814,21 +860,21 @@ declare class States {
     /**
      * Get the current main state class (ignore private states)
      * 
-     * @returns {Object} the current main state class (instance)
+     * @returns {StateClass<any>} the current main state class (instance)
      */
-    getCurrentMainStateClass(): Object;
+    getCurrentMainStateClass(): StateClass<any>;
 
     /**
      * Get the current player state class (private state if there is one)
      * 
-     * @returns {Object} the current player state class (instance)
+     * @returns {StateClass<any>} the current player state class (instance)
      */
-    getCurrentPlayerStateClass(): Object;
+    getCurrentPlayerStateClass(): StateClass<any>;
 
     /**
-     * @returns {Object[]} the registered state classes (instances)
+     * @returns {StateClass<any>[]} the registered state classes (instances)
      */
-    getStateClasses(): Object[];
+    getStateClasses(): StateClass<any>[];
 
     /**
      * Client state is an override of a real server game state, useful in some situations where several steps  must be done on client side without any server interaction.
@@ -850,12 +896,42 @@ declare class States {
     isOnClientState(): boolean;
 }
 
+declare class TableOptions {
+  /**
+   * Get the value of a table option.
+   *
+   * @param optionId the option id as in the gameoptions.json file
+   */
+  get(optionId: number): number;
+
+  /**
+   * Return true if the table uses turn-based play.
+   */
+  isTurnBased(): boolean;
+
+  /**
+   * Return true if the table uses real-time play.
+   */
+  isRealTime(): boolean;
+
+  /**
+   * Get the table's game version when the game page was loaded.
+   */
+  getGameVersion(): number;
+
+  /**
+   * Get the selected language index from the gameinfos file, or null if the table has no language option.
+   */
+  getGameLanguage(): number | null;
+}
+
 interface Bga<P extends Player = Player, G extends Gamedatas<P> = Gamedatas<P>> {
   gameui: GameGui<P, G>;
   display3D: Display3D;
   statusBar: StatusBar;
   images: Images;
   sounds: Sounds;
+  tableOptions: TableOptions;
   userPreferences: UserPreferences;
   players: Players<P>;
   actions: Actions;
@@ -1230,7 +1306,6 @@ declare class GameGui<P extends Player = Player, G extends Gamedatas<P> = Gameda
    */
   format_string( string: string, args: {[key: string]: string}): string;
 
-
   /**
    * Places mobile_obj on target_obj, set the absolute positions and centers the mobile_obj on target_obj, effect is immediate 
    * This is not really an animation, but placeOnObject is frequently used before starting an animation. 
@@ -1447,6 +1522,24 @@ declare interface Notif<T = any> {
   uid: number; // unique identifier of the notification
 }
 
+interface SetCounterArgs {
+  name: string;
+  value: number;
+  oldValue: number;
+  inc: number;
+  absInc: number;
+}
+
+interface SetPlayerCounterArgs extends SetCounterArgs {
+  playerId: number;
+}
+
+interface SetTableCounterArgs extends SetCounterArgs {
+}
+
+interface CreateCounterSettings { 
+  value?: number | null; tableCounter?: string; playerCounter?: string; playerId?: number; }
+
 declare class Counter {
   constructor();
 
@@ -1454,9 +1547,9 @@ declare class Counter {
    * Associate the counter with an existing HTML element.
    * 
    * @param {HTMLElement | string} target the HTML Element that will display the counter
-   * @param {Object | undefined} settings to set the initial value, define settings.value (null to disable). Set settings.tableCounter to link it to a TableCounter, or settings.playerCounter and settings.playerId to link it to a PlayerCounter.
+   * @param {CreateCounterSettings | undefined} settings to set the initial value, define settings.value (null to disable). Set settings.tableCounter to link it to a TableCounter, or settings.playerCounter and settings.playerId to link it to a PlayerCounter.
    */
-  create(target: ElementOrId, settings?: { value?: number | null; tableCounter?: string; playerCounter?: string; playerId?: number; }): void;
+  create(target: ElementOrId, settings?: CreateCounterSettings): void;
 
   /**
    * Return the current value.
@@ -1591,35 +1684,278 @@ declare class Stock {
     onChangeSelection(control_name: string, item_id?: string ): any;
 }
 
+/** An animation returned by Dojo effects and BGA animation helpers. */
 declare class DojoAnimation {
-  play(): void;
+    /** Duration in milliseconds. */
+    duration: number;
+    /** Start or resume playback. Pass `true` as `restart` to start from the beginning. */
+    play(delay?: number, restart?: boolean): this;
+    /** Pause playback at the current position. */
+    pause(): this;
+    /** Set progress from `0` to `1`. Pass `true` as `andPlay` to resume playback. */
+    gotoPercent(percent: number, andPlay?: boolean): this;
+    /** Stop playback. Pass `true` as `gotoEnd` to request the end position. */
+    stop(gotoEnd?: boolean): this;
+    /** Return the playback state. */
+    status(): 'paused' | 'playing' | 'stopped';
+    /** Stop playback and clean up the animation. */
+    destroy(): void;
 }
 
+/** Legacy Dojo 1.15.0 browser APIs available to BGA games. */
 interface Dojo {
-    attr: Function;
-    create: Function;
-    place: (html: string, nodeId: string, action?: string) => void;
-    style: Function;
-    hitch: Function;
-    hasClass: (nodeId: string, className: string) => boolean;
-    addClass: (nodeId: string, className: string) => void;
-    removeClass: (nodeId: string, className?: string) => void;
-    toggleClass: (nodeId: string, className: string, forceValue?: boolean) => void;
-    connect: (node: HTMLElement, eventType: string, callback: Function) => any;
-    disconnect: Function;
-    query: Function;
-    subscribe: Function;
-    string: any;
-    fx: any;
-    marginBox: Function;
-    position: Function;
-    contentBox: Function;
-    clone: Function;
-    fadeIn: Function;
-    trim: Function;
-    stopEvent: (evt: Event) => void;
-    destroy: (nodeId: string) => void;
-    forEach: Function;
-    empty: (nodeId: ElementOrId) => void;
-    byId: (nodeId: ElementOrId) => HTMLElement;
+    /** Read a normalized attribute or DOM property. An absent attribute returns `null`. */
+    attr(element: ElementOrId, name: string): DojoAttributeValue;
+    /** Set a single attribute and return the element. Use a style map for multiple CSS properties. */
+    attr<T extends Element = HTMLElement>(element: T | string, name: string, value: DojoAttributeValue | DojoStyles): T;
+    /** Set several attributes and return the element. Function values are connected as handlers. */
+    attr<T extends Element = HTMLElement>(element: T | string, attributes: DojoAttributes): T;
+    /** Create an HTML element, optionally set its attributes, and place it relative to a node or ID. */
+    create<K extends keyof HTMLElementTagNameMap>(tag: K, attributes?: DojoAttributes | null, reference?: Node | string | null, position?: DojoPlacement): HTMLElementTagNameMap[K];
+    /** Apply attributes or placement to an existing element and return that same element. */
+    create<T extends Element>(element: T, attributes?: DojoAttributes | null, reference?: Node | string | null, position?: DojoPlacement): T;
+    /** Create an element by tag name, including custom element names. Placement defaults to `last`. */
+    create(tag: string, attributes?: DojoAttributes | null, reference?: Node | string | null, position?: DojoPlacement): HTMLElement;
+    /**
+     * Place an existing node relative to another node or an element ID, and
+     * return the same node. The default position is `last`. A numeric position
+     * is an index into the reference node's `childNodes`.
+     */
+    place<T extends Node>(node: T, reference: Node | string, position?: DojoPlacement): T;
+    /**
+     * Place a node, an element identified by ID, or an HTML fragment whose
+     * first non-whitespace character is `<`. The reference can be a node or
+     * an element ID. Returns the placed node or fragment, unlike
+     * `insertAdjacentHTML`, which returns nothing.
+     */
+    place(node: Node | string, reference: Node | string, position?: DojoPlacement): Node;
+    /** Read the computed styles for an element or element ID. */
+    style(element: ElementOrId): CSSStyleDeclaration;
+    /** Read a normalized computed style value, using a DOM property name such as `borderWidth`. */
+    style(element: ElementOrId, property: string): string | number | undefined;
+    /**
+     * Set several styles on an element or element ID and return its computed
+     * styles. Dojo resolves string IDs internally. Native style helpers need
+     * the actual element, so resolve an ID first and check for a missing match.
+     */
+    style(element: ElementOrId, properties: DojoStyles): CSSStyleDeclaration;
+    /**
+     * Set a style on an element or element ID, such as
+     * `dojo.style(cardId, 'backgroundColor', 'white')`. When switching to
+     * `element.style.setProperty('background-color', 'white')`, resolve the
+     * ID first. Include units for lengths, such as `'200px'`.
+     */
+    style(element: ElementOrId, property: string, value: string | number): string | number;
+    /** Use a function directly, or resolve the name of a global function. */
+    hitch<Args extends unknown[], Result>(method: (...args: Args) => Result): (...args: Args) => Result;
+    hitch(method: string): DojoCallback;
+    /** Bind a function to a scope, optionally supplying some of its leading arguments. */
+    hitch<Scope, First extends unknown[], Rest extends unknown[], Result>(scope: Scope, method: (this: Scope, ...args: [...First, ...Rest]) => Result, ...leadingArgs: First): (...args: Rest) => Result;
+    /** Bind a method by name, looking it up on the scope or on the global object when the scope is `null`. */
+    hitch(scope: object | null, method: string, ...leadingArgs: unknown[]): DojoCallback;
+    /** Check for a single CSS class on an element or element ID. */
+    hasClass(element: ElementOrId, className: string): boolean;
+    /** Add classes given as a space-separated string or an array of class names. */
+    addClass(element: ElementOrId, classNames: DojoClassNames): void;
+    /** Remove the given classes. Omit `classNames` to clear all classes. */
+    removeClass(element: ElementOrId, classNames?: DojoClassNames): void;
+    /** Toggle each class independently and return `undefined`. */
+    toggleClass(element: ElementOrId, classNames: DojoClassNames): undefined;
+    /** With `force`, add or remove all the classes and return `force`. */
+    toggleClass<Force extends boolean | undefined>(element: ElementOrId, classNames: DojoClassNames, force: Force): Force;
+    /**
+     * Listen for a DOM event (such as `onclick`) or observe calls to an object method.
+     * The listener receives the original arguments. Pass a scope to bind `this` or
+     * to resolve a named method. A `null` source, or an omitted source, uses the global object.
+     * @deprecated Use `addEventListener` for DOM events in new code.
+     */
+    connect<K extends keyof GlobalEventHandlersEventMap>(source: GlobalEventHandlers, event: K | `on${K}`, listener: (event: GlobalEventHandlersEventMap[K]) => void, dontFix?: boolean): DojoHandle;
+    connect(source: object | null, event: string, listener: DojoCallback | string, dontFix?: boolean): DojoHandle;
+    connect(source: object | null, event: string, scope: object | null, method: DojoCallback | string, dontFix?: boolean): DojoHandle;
+    connect(event: string, listener: DojoCallback | string, dontFix?: boolean): DojoHandle;
+    connect(event: string, scope: object | null, method: DojoCallback | string, dontFix?: boolean): DojoHandle;
+    /** Remove a listener registered with `dojo.connect`. The handle also has a `remove()` method. */
+    disconnect(handle?: DojoHandle | null): void;
+    /** Find elements by CSS selector. Search the document by default or scope the search to a node or element ID. */
+    query<K extends keyof HTMLElementTagNameMap>(selector: K, root?: Node | string): DojoNodeList<HTMLElementTagNameMap[K]>;
+    query<T extends Element = Element>(selector: string, root?: Node | string): DojoNodeList<T>;
+    /** Wrap a node in a Dojo list, or return an existing Dojo list unchanged. */
+    query<T extends Node>(node: T | DojoNodeList<T>): DojoNodeList<T>;
+    /** Listen for messages on a named topic. Supply a scope to bind a callback or resolve a method name. */
+    subscribe(topic: string, listener: DojoCallback | string): DojoHandle;
+    subscribe(topic: string, scope: object | null, method: DojoCallback | string): DojoHandle;
+    /** Remove a subscription. The handle also has a `remove()` method. */
+    unsubscribe(handle?: DojoHandle | null): void;
+    /** Publish to a topic, passing the entries in `args` as individual arguments to each listener. */
+    publish(topic: string, args?: readonly unknown[]): void;
+    /** String helpers from `dojo/string`. */
+    string: DojoString;
+    /** Animation composition and effects from `dojo/fx`. */
+    fx: DojoFx;
+    /** Read the margin box in pixels, including the element's margins. */
+    marginBox(element: ElementOrId, box?: null): DojoBox;
+    /** Set the margin box using any of `l`, `t`, `w`, and `h`. */
+    marginBox(element: ElementOrId, box: Partial<DojoBox>): void;
+    /** Return the border box in pixels relative to the viewport, or to the document when `includeScroll` is `true`. */
+    position(element: ElementOrId, includeScroll?: boolean): DojoPosition;
+    /** Read the content box in pixels. The width and height exclude padding, borders, and margins. */
+    contentBox(element: ElementOrId, box?: null): DojoBox;
+    /** Set the content width (`w`) and/or height (`h`) in pixels. */
+    contentBox(element: ElementOrId, box: Partial<Pick<DojoBox, 'w' | 'h'>>): void;
+    /** Deep-clone an object or DOM node. Pass only acyclic structures. */
+    clone<T>(value: T): T;
+    /** Create an animation to fade an element to full opacity by default. Call `play()` to start it. */
+    fadeIn(options: DojoFadeOptions): DojoAnimation;
+    /** Create an animation to fade an element to zero opacity by default. Call `play()` to start it. */
+    fadeOut(options: DojoFadeOptions): DojoAnimation;
+    /** Remove leading and trailing whitespace. */
+    trim(text: string): string;
+    /** Prevent the event's default action and stop it from propagating. */
+    stopEvent(event: Event): void;
+    /** Remove a node and its descendants. A missing ID is ignored. */
+    destroy(node: Node | string | null): void;
+    /**
+     * Call the callback with each item, its index, and the input array-like object.
+     * Sparse slots are visited with `undefined`. A string callback is treated as a function body.
+     */
+    forEach<T, Scope = unknown>(items: ArrayLike<T> | null | undefined, callback: ((this: Scope, item: T, index: number, items: ArrayLike<T>) => void) | string, scope?: Scope): void;
+    /** Remove all children of a node or element ID, keeping the node itself. The ID must resolve to a node. */
+    empty(node: Node | string): void;
+    /** Return a node unchanged, or resolve an element ID in the given document (the current document by default). */
+    byId<T extends Node>(node: T, document?: Document): T;
+    /** Look up an element by ID. An ID with no match returns `null`. */
+    byId(id: string, document?: Document): HTMLElement | null;
+    byId<T extends Node>(nodeOrId: T | string, document?: Document): T | HTMLElement | null;
+}
+
+type DojoPlacement = 'before' | 'after' | 'replace' | 'only' | 'first' | 'last' | number;
+type DojoClassNames = string | readonly string[];
+type DojoStyles = Readonly<Record<string, string | number>>;
+type DojoCallback = (...args: any[]) => unknown;
+type DojoAttributeValue = string | number | boolean | SVGAnimatedString | DojoCallback | null;
+type DojoAttributes = Readonly<Record<string, DojoAttributeValue | DojoStyles>>;
+
+interface DojoHandle {
+    /** Detach the listener. */
+    remove(): void;
+}
+
+interface DojoBox {
+    l: number;
+    t: number;
+    w: number;
+    h: number;
+}
+
+interface DojoPosition {
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+}
+
+/** The array returned by `dojo.query`, with chainable Dojo methods. */
+interface DojoNodeList<T> extends Omit<Array<T>, 'at' | 'slice' | 'splice' | 'forEach' | 'map' | 'filter'> {
+    /** Collect the items at the given indexes. Negative indexes count from the end. */
+    at(...indexes: number[]): DojoNodeList<T>;
+    /** Return to the list that produced this one, or an empty list if there is no parent list. */
+    end(): DojoNodeList<T>;
+    /** Copy a range of items to a new Dojo list. */
+    slice(start?: number, end?: number): DojoNodeList<T>;
+    /** Remove or replace items, returning the removed items as a Dojo list. */
+    splice(start: number, deleteCount?: number): DojoNodeList<T>;
+    splice(start: number, deleteCount: number, ...items: T[]): DojoNodeList<T>;
+    /** Visit every item and return the same list for chaining. */
+    forEach(callback: ((item: T, index: number, items: DojoNodeList<T>) => void) | string, scope?: unknown): this;
+    /** Transform each item and return a new Dojo list. */
+    map<U>(callback: (item: T, index: number, items: DojoNodeList<T>) => U, scope?: unknown): DojoNodeList<U>;
+    /** Filter by a CSS selector, a predicate, or both. */
+    filter<S extends T>(predicate: (item: T, index: number, items: DojoNodeList<T>) => item is S, scope?: unknown): DojoNodeList<S>;
+    filter(predicate: (item: T, index: number, items: DojoNodeList<T>) => unknown, scope?: unknown): DojoNodeList<T>;
+    filter(selector: string, predicate?: (item: T, index: number, items: DojoNodeList<T>) => unknown, scope?: unknown): DojoNodeList<T>;
+    /** Search the descendants of each node in the list. */
+    query<U extends Element = Element>(selector: string): DojoNodeList<U>;
+    /** Attach listeners and return the list of handles, with `remove()` to detach them all. */
+    on<K extends keyof GlobalEventHandlersEventMap>(event: K, listener: (event: GlobalEventHandlersEventMap[K]) => void): DojoNodeList<DojoHandle> & DojoHandle;
+    on(event: string, listener: DojoCallback): DojoNodeList<DojoHandle> & DojoHandle;
+    /** Attach a legacy `dojo.connect` listener to each item and return the same list. */
+    connect(event: string, listener: DojoCallback | string): this;
+    connect(event: string, scope: object | null, method: DojoCallback | string): this;
+    /** Read a normalized attribute from each element. */
+    attr(name: string): DojoNodeList<DojoAttributeValue>;
+    /** Set attributes on every element. */
+    attr(name: string, value: DojoAttributeValue | DojoStyles): this;
+    attr(attributes: DojoAttributes): this;
+    /** Read a computed property from each element. */
+    style(property: string): DojoNodeList<string | number | undefined>;
+    /** Set styles on every element. */
+    style(property: string, value: string | number): this;
+    style(properties: DojoStyles): this;
+    /** Add the classes to every element. */
+    addClass(classNames: DojoClassNames): this;
+    /** Remove the classes from every element. Omit `classNames` to clear all classes. */
+    removeClass(classNames?: DojoClassNames): this;
+    /** Toggle the classes on every element, or pass `force` to set their presence. */
+    toggleClass(classNames: DojoClassNames, force?: boolean): this;
+    /** Remove all children of every node in the list. */
+    empty(): this;
+}
+
+interface DojoString {
+    /** Escape HTML entity characters in a string. */
+    escape(text: string): string;
+    /** Repeat a string `count` times. */
+    rep(text: string, count: number): string;
+    /** Pad to the requested length with `character` (default `'0'`). Pass `true` to pad on the right. */
+    pad(text: string | number, length: number, character?: string, end?: boolean): string;
+    /**
+     * Replace `${key}` placeholders with values from an object or array. Dotted paths
+     * address nested values. `${key:format}` looks up a formatter in `scope`, which
+     * defaults to the global object. The optional transform runs before string conversion.
+     */
+    substitute<Scope = unknown>(template: string, values: object, transform?: ((this: Scope, value: any, key: string) => unknown) | null, scope?: Scope): string;
+    /** Remove leading and trailing whitespace. */
+    trim(text: string): string;
+}
+
+interface DojoFx {
+    /** Create one animation that plays the supplied animations in sequence. */
+    chain(animations: readonly DojoAnimation[]): DojoAnimation;
+    /** Create one animation that plays the supplied animations in parallel. */
+    combine(animations: readonly DojoAnimation[]): DojoAnimation;
+    /** Create an animation that reveals a node by increasing its height. */
+    wipeIn(options: DojoEffectOptions): DojoAnimation;
+    /** Create an animation that reduces a node's height and then hides it. */
+    wipeOut(options: DojoEffectOptions): DojoAnimation;
+    /** Create an animation that moves a node to the requested `top` and `left` offsets in pixels. */
+    slideTo(options: DojoEffectOptions & { top?: number | string; left?: number | string; units?: string }): DojoAnimation;
+    /** Easing functions such as `linear`, `quadIn`, and `cubicInOut`. */
+    easing: Readonly<Record<'linear' | `${'quad' | 'cubic' | 'quart' | 'quint' | 'sine' | 'expo' | 'circ' | 'back' | 'elastic' | 'bounce'}${'In' | 'Out' | 'InOut'}`, (progress: number) => number>>;
+}
+
+interface DojoEffectOptions {
+    node: ElementOrId;
+    /** Duration in milliseconds. Defaults to 350. */
+    duration?: number;
+    /** Delay before playback in milliseconds. */
+    delay?: number;
+    /** Number of times to repeat after the first run. Use `-1` to repeat indefinitely. */
+    repeat?: number;
+    /** Interval between animation updates in milliseconds. */
+    rate?: number;
+    easing?: (progress: number) => number;
+    beforeBegin?: (node: Element) => void;
+    onBegin?: (values: DojoStyles) => void;
+    onAnimate?: (values: DojoStyles) => void;
+    onPlay?: (values: DojoStyles) => void;
+    onPause?: (values: DojoStyles) => void;
+    onStop?: (values: DojoStyles) => void;
+    onEnd?: (node: Element) => void;
+}
+
+interface DojoFadeOptions extends DojoEffectOptions {
+    /** Starting opacity. Defaults to the element's current opacity. */
+    start?: number;
+    /** Ending opacity. Defaults to `1` for `fadeIn` and `0` for `fadeOut`. */
+    end?: number;
 }
