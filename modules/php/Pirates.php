@@ -1044,6 +1044,7 @@ trait PiratesTrait  // ATTENTION
             game::$instance->DbQuery("UPDATE `player` set `player_tricks` = 0 ");
             game::$instance->DbQuery("UPDATE `player` set `player_bonus_trick` = 0 ");
             game::$instance->DbQuery("UPDATE `player` set `player_bonus_rascal` = 0 ");
+            game::$instance->DbQuery("UPDATE `player` set `player_bonus_loot` = 0 ");
             game::$instance->setGameStateValue("loot_1_id_play", 0);
             game::$instance->setGameStateValue("loot_2_id_play", 0);
             game::$instance->setGameStateValue("loot_1_id_win", 0);
@@ -1101,6 +1102,16 @@ trait PiratesTrait  // ATTENTION
 
             if (game::$instance->getGameStateValue("round_nb") == 10) {
                 game::$instance->addPending($this->player_id, "EndOfGame");
+                game::$instance->setGameStateValue("end_of_game", 1);
+
+                game::$instance->notifyAllPlayers(
+                    'removeIconScore',
+                    '',
+                    array(
+                        
+
+                    )
+                );
             }
         }
 
@@ -1179,6 +1190,7 @@ trait PiratesTrait  // ATTENTION
             game::$instance->DbQuery("UPDATE `player` set `player_tricks` = 0 ");
             game::$instance->DbQuery("UPDATE `player` set `player_bonus_trick` = 0 ");
             game::$instance->DbQuery("UPDATE `player` set `player_bonus_rascal` = 0 ");
+            game::$instance->DbQuery("UPDATE `player` set `player_bonus_loot` = 0 ");
             game::$instance->setGameStateValue("loot_1_id_play", 0);
             game::$instance->setGameStateValue("loot_2_id_play", 0);
             game::$instance->setGameStateValue("loot_1_id_win", 0);
@@ -1236,6 +1248,16 @@ trait PiratesTrait  // ATTENTION
 
             if (game::$instance->getGameStateValue("round_nb") == 10) {
                 game::$instance->addPending($this->player_id, "EndOfGame");
+                game::$instance->setGameStateValue("end_of_game", 1);
+
+                game::$instance->notifyAllPlayers(
+                    'removeIconScore',
+                    '',
+                    array(
+                        
+
+                    )
+                );
             }
         }
     }
