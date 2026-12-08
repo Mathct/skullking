@@ -288,6 +288,12 @@ define(["dojo", "dojo/_base/declare", "ebg/core/gamegui", "ebg/counter", "ebg/st
                 //this.addActionButton( 'tigress_escape', _("Escape") ,'onOpButton', null, null, 'blue' );
                 this.addActionButton("tigress_escape", `<div class="escape_bt"`, "onOpButton", null, null, "none");
               }
+              if (args.buttons[nb] == "zf_0") {
+                this.addActionButton("zf_0", "0", "onOpButton", null, null, "blue");
+              }
+              if (args.buttons[nb] == "zf_14") {
+                this.addActionButton("zf_14", "14", "onOpButton", null, null, "blue");
+              }
               if (args.buttons[nb] == "validatemulti") {
                 this.addActionButton("validatemulti", _("Validate selection"), "onOpValidate_Multi_Bendt", null, null, "blue");
                 dojo.addClass("validatemulti", "disabled");
@@ -813,8 +819,8 @@ define(["dojo", "dojo/_base/declare", "ebg/core/gamegui", "ebg/counter", "ebg/st
       this.handStock = this.createStockForCards(this, $("my_cards"));
       this.handStock.setSelectionMode(0);
       this.handStock.setOverlap(60, 0);
-      for (var card_id = 1; card_id <= 70; card_id++) {
-        this.handStock.addItemType(card_id, card_id, g_gamethemeurl + "img/SK_cards.jpg", card_id - 1);
+      for (var card_id = 1; card_id <= 84; card_id++) {
+        this.handStock.addItemType(card_id, this.getCardWeight(card_id), g_gamethemeurl + "img/SK_cards.jpg", card_id - 1);
       }
       //this.hand.onChangeSelection = this.onActionPlayCard.bind(this);
       //this.handStock.setSelectionAppearance('class');
@@ -822,7 +828,7 @@ define(["dojo", "dojo/_base/declare", "ebg/core/gamegui", "ebg/counter", "ebg/st
 
       // Stock pour la table : pas de weight pour la table pour ne pas classer les cartes selon leur type.
       this.tableStock = this.createStockForCards(this, $("table_cards"));
-      for (var card_id = 1; card_id <= 70; card_id++) {
+      for (var card_id = 1; card_id <= 84; card_id++) {
         this.tableStock.addItemType(card_id, 0, g_gamethemeurl + "img/SK_cards.jpg", card_id - 1);
       }
       this.tableStock.setSelectionMode(0);
@@ -837,8 +843,8 @@ define(["dojo", "dojo/_base/declare", "ebg/core/gamegui", "ebg/counter", "ebg/st
       this.deckStock.autowidth = true;
       this.deckStock.use_vertical_overlap_as_offset = false; // OK
 
-      for (var card_id = 1; card_id <= 70; card_id++) {
-        this.deckStock.addItemType(card_id, card_id, g_gamethemeurl + "img/SK_cards.jpg", card_id - 1);
+      for (var card_id = 1; card_id <= 84; card_id++) {
+        this.deckStock.addItemType(card_id, this.getCardWeight(card_id), g_gamethemeurl + "img/SK_cards.jpg", card_id - 1);
       }
 
       this.deckStock.onItemCreate = this.setupNewCard.bind(this); //add tooltip
@@ -889,11 +895,40 @@ define(["dojo", "dojo/_base/declare", "ebg/core/gamegui", "ebg/counter", "ebg/st
           card.appendChild(icon);
         }
       }
+
+      // Extension : repères 0/14 (et Wild) après rechargement
+      if (this.gamedatas.card_choices) {
+        Object.entries(this.gamedatas.card_choices).forEach(([card_id, icon]) => {
+          this.addCardChoiceIcon(card_id, icon);
+        });
+      }
+    },
+
+     getCardWeight: function (card_id) {
+      if (card_id <= 70) return card_id;                       // jeu de base : inchangé
+      if (card_id <= 74) return (card_id - 71) * 14 + 7.5;     // 7 extension : après le 7 de sa couleur
+      if (card_id <= 78) return (card_id - 75) * 14 + 8.5;     // 8 extension : après le 8 de sa couleur
+      if (card_id <= 82) return (card_id - 79) * 14 + 14.5;    // 0/14 : après le 14 de sa couleur
+      if (card_id == 83) return 56.5;                          // Wild : après le dernier noir
+      if (card_id == 84) return 61.5;                          // Mary : avec les pirates (après Harry)
+      return card_id;                                          // futures cartes (85+) : poids = numéro
     },
 
     getStockCardType: function (card) {
       //console.log(card);
       let card_id;
+
+      // Extension : 7 (-5), 8 (+5), 0/14, Wild, Mary Thorne (emplacements 71 à 84)
+      const exp_colors = ["green", "purple", "yellow", "black"];
+      const exp_idx = exp_colors.indexOf(card.type);
+      if (exp_idx >= 0) {
+        if (card.type_arg == 107) return 71 + exp_idx;
+        if (card.type_arg == 108) return 75 + exp_idx;
+        if (card.type_arg == 100) return 79 + exp_idx;
+      }
+      if (card.type == "wild") return 83;
+      if (card.type == "pirate" && card.type_arg == 6) return 84;
+
       if (card.type == "green") {
         card_id = card.type_arg;
       } else if (card.type == "purple") {
@@ -992,18 +1027,34 @@ define(["dojo", "dojo/_base/declare", "ebg/core/gamegui", "ebg/counter", "ebg/st
       } else if (card_type_id == 69) {
         card_name = this.special_cards["loot"].name;
         card_desc = this.special_cards["loot"].desc_1;
+      } else if (card_type_id >= 71 && card_type_id <= 74) {
+        card_name = this.special_cards["exp_7"].name;
+        card_desc = this.special_cards["exp_7"].desc_1;
+      } else if (card_type_id >= 75 && card_type_id <= 78) {
+        card_name = this.special_cards["exp_8"].name;
+        card_desc = this.special_cards["exp_8"].desc_1;
+      } else if (card_type_id >= 79 && card_type_id <= 82) {
+        card_name = this.special_cards["zero_fourteen"].name;
+        card_desc = this.special_cards["zero_fourteen"].desc_1;
+      } else if (card_type_id == 83) {
+        card_name = this.special_cards["wild"].name;
+        card_desc = this.special_cards["wild"].desc_1;
+      } else if (card_type_id == 84) {
+        card_name = this.special_cards["pirate"].name;
+        card_desc = this.special_cards["pirate"].desc_1;
+        card_desc_2 = this.special_cards["pirate"].desc_2;
       }
       // Ajout du nom de la carte
       html += `<span class='tooltip_title'>${_(card_name)}</span>`;
-      if (card_type_id > 56 && card_type_id < 66) {
+      if ((card_type_id > 56 && card_type_id < 66) || card_type_id == 84) {
         html += `<br><span class='tooltip_desc'>${_(card_desc)}</span>`;
         html += `<br><span class='tooltip_desc'>${_(card_desc_2)}</span>`;
         console.log("PIRATE POWER", parseInt(this.gamedatas.pirate_powers_mode));
 
-        if (parseInt(this.gamedatas.pirate_powers_mode) > 1 && card_type_id < 62) {
-          console.log("PIRATE", this.pirate_cards[card_type_id - 56]);
-          pirate_name = this.pirate_cards[card_type_id - 56].name;
-          pirate_ability = this.pirate_cards[card_type_id - 56].ability;
+        if (parseInt(this.gamedatas.pirate_powers_mode) > 1 && (card_type_id < 62 || card_type_id == 84)) {
+          const pirate_idx = card_type_id == 84 ? 6 : card_type_id - 56;
+          pirate_name = this.pirate_cards[pirate_idx].name;
+          pirate_ability = this.pirate_cards[pirate_idx].ability;
           html += `<br><span class='tooltip_title'>${_(pirate_name)}</span>`;
           html += `<br><span class='tooltip_desc'>${_(pirate_ability)}</span>`;
         }
@@ -1011,7 +1062,8 @@ define(["dojo", "dojo/_base/declare", "ebg/core/gamegui", "ebg/counter", "ebg/st
         html += "</div></div>"; // Fermeture des div
         this.addCustomTooltip(card_id, html);
       }
-      if (card_type_id >= 66) {
+      
+      if (card_type_id >= 66 && card_type_id != 84) {
         html += `<br><span class='tooltip_desc'>${_(card_desc)}</span>`;
         html += "</div></div>"; // Fermeture des div
         this.addCustomTooltip(card_id, html);
@@ -1556,6 +1608,17 @@ define(["dojo", "dojo/_base/declare", "ebg/core/gamegui", "ebg/counter", "ebg/st
           icon.className = "escape_icon";
           card.appendChild(icon);
         }
+      }
+    },
+
+    notif_cardChoice: function (args) {
+      this.addCardChoiceIcon(args.card_id, args.icon);
+    },
+
+    addCardChoiceIcon: function (card_id, icon) {
+      const card = document.getElementById("table_cards_item_" + card_id);
+      if (card) {
+        dojo.place('<div class="choice_icon">' + icon + "</div>", card);
       }
     },
 

@@ -168,7 +168,7 @@ html[data-theme="dark"] .tooltip_info {
     width: var(--card-width);
     height: var(--card-height);
     background-image: url('img/SK_cards.jpg');
-    background-size: 1400% 500%;
+    background-size: 1400% 600%;
     transform: translatez(5px);
     box-shadow: 1px 2px 1px 1px rgba(0, 0, 0, 0.44);
     border-radius: 5%;
@@ -613,7 +613,7 @@ html[data-theme="dark"] .trick_compteur {
 .stockitem {
 /* useful pour resizing sprites */
     background-image: url('img/SK_cards.jpg');
-    background-size: 1400% 500%;
+    background-size: 1400% 600%;
     transform: translatez(5px);
     box-shadow: 1px 2px 1px 1px rgba(0, 0, 0, 0.44);
     border-radius: 5%;
@@ -997,6 +997,20 @@ html[data-theme="dark"] .trick_compteur {
    
 }
 
+.choice_icon {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -25%);
+    filter: drop-shadow(1px 1px 2px rgb(255, 255, 255));
+   -webkit-filter: drop-shadow(1px 1px 2px rgb(255, 255, 255));
+}
+
+.choice_icon .icon_log {
+    width: 50px;
+    height: 50px;
+}
+
 /* LOG */
 
 .icon_log {
@@ -1004,7 +1018,7 @@ html[data-theme="dark"] .trick_compteur {
     width: 35px;
     height: 35px;
     background-image: url('img/SK_log.png');
-    background-size: 1400% 500%;
+    background-size: 1400% 700%;
     display: inline-block;
     vertical-align: middle; 
 }

@@ -1,4 +1,27 @@
 {
+
+     "103": {
+        "name": "Pirate Powers",
+        "values": {
+            "1": {
+                "name": "Off", 
+                "tmdisplay": "", 
+                "description": "Playing without Pirate Powers"
+            },
+
+            "2": {
+                "name": "On", 
+                "tmdisplay": "Pirate Powers", 
+                "description": "Playing with Pirate Powers"
+            }            
+            
+                
+        },
+        
+        "default": 1
+    },
+
+    
     "100": {
         "name": "Kraken",
         "values": {
@@ -62,24 +85,24 @@
         "default": 1
     },
 
-    "103": {
-        "name": "Pirate Powers",
+   
+    "104": {
+        "name": "Expansion",
+        "level": "major",
         "values": {
             "1": {
-                "name": "Off", 
-                "tmdisplay": "", 
-                "description": "Playing without Pirate Powers"
+                "name": "Base game",
+                "tmdisplay": "",
+                "description": "Playing with base game"
             },
-
             "2": {
-                "name": "On", 
-                "tmdisplay": "Pirate Powers", 
-                "description": "Playing with Pirate Powers"
-            }            
-            
-                
+                "name": "Expansion Pack",
+                "tmdisplay": "Expansion Pack",
+                "description": "Playing with the expansion cards",
+                "nobeginner": true,
+                "alpha": true
+            }
         },
-        
         "default": 1
     }
 }

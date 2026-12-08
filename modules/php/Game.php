@@ -64,6 +64,7 @@ class Game extends Table
             "white_whale_mode" => 101,
             "loot_mode" => 102,
             "pirate_powers_mode" => 103,
+            "expansion_mode" => 104,
 
             "first_player_round" => 10,
             "first_player_trick" => 11,
@@ -217,6 +218,16 @@ class Game extends Table
             $cards[] = array("type" => 'loot', "type_arg" => 0, "nbr" => 2);
         }
 
+        if ($this->isExpansion()) {
+            foreach (array_keys($this->_SUIT_CARDS) as $color) {
+                $cards[] = array("type" => $color, "type_arg" => 107, "nbr" => 1); // 7 extension (-5)
+                $cards[] = array("type" => $color, "type_arg" => 108, "nbr" => 1); // 8 extension (+5)
+                $cards[] = array("type" => $color, "type_arg" => 100, "nbr" => 1); // 0/14
+            }
+            $cards[] = array("type" => 'wild', "type_arg" => 15, "nbr" => 1);     // Wild 15
+            //$cards[] = array("type" => 'pirate', "type_arg" => 6, "nbr" => 1);  // Mary Thorne -> étape 6
+        }
+
         $this->db_card->createCards($cards, 'deck');
         $this->db_card->shuffle('deck');
 
@@ -307,6 +318,15 @@ class Game extends Table
             $result['tigress_cardid'] = self::getUniqueValueFromDB("SELECT `card_id` FROM `card` WHERE `card_type`='tigress'");
         }
 
+        // Extension : repères 0/14 (et Wild) des cartes posées
+        $result['card_choices'] = array();
+        if ($this->isExpansion()) {
+            $ids = self::getObjectListFromDB("SELECT `card_id` FROM `card` WHERE `card_location` = 'table' AND `card_choice` > 0", true);
+            foreach ($ids as $id) {
+                $result['card_choices'][$id] = $this->getLogsType($id);
+            }
+        }
+
         $result['rosie_container'] = $this->getGameStateValue('rosie_container');
         $result['rascal_container'] = $this->getGameStateValue('rascal_container');
         $result['juanita_container'] = $this->getGameStateValue('juanita_container');
@@ -336,6 +356,7 @@ class Game extends Table
 
         $result['end_of_game'] = game::$instance->getGameStateValue("end_of_game");
 
+        $result['expansion_mode'] = $this->getGameStateValue('expansion_mode');
 
 
 
@@ -382,6 +403,54 @@ class Game extends Table
     //                           __/ |                                             
     //                          |___/                                              
     /////////////////////////////////////////////////////////////////////////////////  
+
+    function isExpansion(): bool
+    {
+        return $this->getGameStateValue("expansion_mode") == 2;
+    }
+
+    // Valeur réelle d'une carte de couleur (extension)
+    function getCardValue(array $card): int
+    {
+        $value = intval($card['type_arg']);
+        if ($value == 107) return 7;   // 7 additionnel
+        if ($value == 108) return 8;   // 8 additionnel
+        if ($value == 100) return (isset($card['choice']) && $card['choice'] == 2) ? 14 : 0;   // 0/14 : valeur annoncée
+        return $value;
+    }
+
+    // Extension : bonus des 7 (-5) et 8 (+5) additionnels pour le gagnant du pli.
+    // Codes pour logBonus : 81 à 84 = +5, 91 à 94 = -5 (vert, violet, jaune, noir)
+    function addExpansionBonus($type_card, $type_arg_card, $winner, array &$bonus)
+    {
+        $colors = ['green' => 1, 'purple' => 2, 'yellow' => 3, 'black' => 4];
+        if (!isset($colors[$type_card])) {
+            return;
+        }
+        if ($type_arg_card == 108) {
+            self::DbQuery("UPDATE `player` set `player_bonus_trick` = `player_bonus_trick` + 5 WHERE `player_id` = '{$winner}' ");
+            $bonus[] = 80 + $colors[$type_card];
+        }
+        if ($type_arg_card == 107) {
+            self::DbQuery("UPDATE `player` set `player_bonus_trick` = `player_bonus_trick` - 5 WHERE `player_id` = '{$winner}' ");
+            $bonus[] = 90 + $colors[$type_card];
+        }
+    }
+
+    // Extension : repère du choix (0/14, et plus tard Wild) sur une carte posée
+    function notifyCardChoice($card_id)
+    {
+        if (!$this->isExpansion()) {
+            return;
+        }
+        $choice = intval(self::getUniqueValueFromDB("SELECT `card_choice` FROM `card` WHERE `card_id`='{$card_id}'"));
+        if ($choice > 0) {
+            $this->notifyAllPlayers('cardChoice', '', array(
+                'card_id' => $card_id,
+                'icon' => $this->getLogsType($card_id),
+            ));
+        }
+    }
 
     function addPending($player_id, $function, $arg = NULL, $arg2 = NULL, $arg3 = NULL, $arg4 = NULL)
     {
@@ -570,25 +639,55 @@ class Game extends Table
             $first_escape = $ordre_players[$index];
         }
 
-        $green = self::getUniqueValueFromDB("SELECT `card_location_arg` FROM `card` WHERE `card_type` = 'green' AND `card_location` = 'table' ORDER BY `card_type_arg` DESC LIMIT 1");
-        if ($green != null) {
-            $best_green = $green;
-        }
-        $purple = self::getUniqueValueFromDB("SELECT `card_location_arg` FROM `card` WHERE `card_type` = 'purple' AND `card_location` = 'table' ORDER BY `card_type_arg` DESC LIMIT 1");
-        if ($purple != null) {
-            $best_purple = $purple;
-        }
-        $yellow = self::getUniqueValueFromDB("SELECT `card_location_arg` FROM `card` WHERE `card_type` = 'yellow' AND `card_location` = 'table' ORDER BY `card_type_arg` DESC LIMIT 1");
-        if ($yellow != null) {
-            $best_yellow = $yellow;
-        }
-        $black = self::getUniqueValueFromDB("SELECT `card_location_arg` FROM `card` WHERE `card_type` = 'black' AND `card_location` = 'table' ORDER BY `card_type_arg` DESC LIMIT 1");
-        if ($black != null) {
-            $best_black = $black;
-        }
+        if ($this->isExpansion()) {
+            // Extension : valeur réelle des cartes, parcourues dans l'ordre de jeu.
+            // Égalité : la première carte jouée gagne (comparaison stricte >).
+            $best_value = ['green' => -1, 'purple' => -1, 'yellow' => -1, 'black' => -1];
+            $best_player = ['green' => 0, 'purple' => 0, 'yellow' => 0, 'black' => 0];
+            $max_value = -1;
+            foreach ($ordre_players as $player) {
+                $card = self::getObjectFromDB("SELECT `card_type` `type`, `card_type_arg` `type_arg`, `card_choice` `choice` FROM `card` WHERE `card_location` = 'table' AND `card_location_arg` = '{$player}'");
+                if ($card == null || !isset($best_value[$card['type']])) {
+                    continue; // carte spéciale : pas concernée
+                }
+                $value = $this->getCardValue($card);
+                if ($value > $best_value[$card['type']]) {
+                    $best_value[$card['type']] = $value;
+                    $best_player[$card['type']] = $player;
+                }
+                // Pour la Baleine : tous les joueurs ayant la plus forte valeur, toutes couleurs confondues
+                if ($value > $max_value) {
+                    $max_value = $value;
+                    $bests_nb = [$player];
+                } elseif ($value == $max_value) {
+                    $bests_nb[] = $player;
+                }
+            }
+            $best_green = $best_player['green'];
+            $best_purple = $best_player['purple'];
+            $best_yellow = $best_player['yellow'];
+            $best_black = $best_player['black'];
+        } else {
+            $green = self::getUniqueValueFromDB("SELECT `card_location_arg` FROM `card` WHERE `card_type` = 'green' AND `card_location` = 'table' ORDER BY `card_type_arg` DESC LIMIT 1");
+            if ($green != null) {
+                $best_green = $green;
+            }
+            $purple = self::getUniqueValueFromDB("SELECT `card_location_arg` FROM `card` WHERE `card_type` = 'purple' AND `card_location` = 'table' ORDER BY `card_type_arg` DESC LIMIT 1");
+            if ($purple != null) {
+                $best_purple = $purple;
+            }
+            $yellow = self::getUniqueValueFromDB("SELECT `card_location_arg` FROM `card` WHERE `card_type` = 'yellow' AND `card_location` = 'table' ORDER BY `card_type_arg` DESC LIMIT 1");
+            if ($yellow != null) {
+                $best_yellow = $yellow;
+            }
+            $black = self::getUniqueValueFromDB("SELECT `card_location_arg` FROM `card` WHERE `card_type` = 'black' AND `card_location` = 'table' ORDER BY `card_type_arg` DESC LIMIT 1");
+            if ($black != null) {
+                $best_black = $black;
+            }
 
-        if ($white_whale == 1) {
-            $bests_nb = self::getObjectListFromDB("SELECT `card_location_arg` FROM `card` WHERE `card_type` IN ('green', 'purple', 'yellow', 'black') AND `card_location` = 'table' AND `card_type_arg` = (SELECT MAX(`card_type_arg`) FROM `card` WHERE `card_type` IN ('green', 'purple', 'yellow', 'black') AND `card_location` = 'table')", true);
+            if ($white_whale == 1) {
+                $bests_nb = self::getObjectListFromDB("SELECT `card_location_arg` FROM `card` WHERE `card_type` IN ('green', 'purple', 'yellow', 'black') AND `card_location` = 'table' AND `card_type_arg` = (SELECT MAX(`card_type_arg`) FROM `card` WHERE `card_type` IN ('green', 'purple', 'yellow', 'black') AND `card_location` = 'table')", true);
+            }
         }
 
         if($kraken == 1) {
@@ -1219,6 +1318,19 @@ class Game extends Table
         $card_type = self::getUniqueValueFromDB("SELECT `card_type` FROM `card` WHERE `card_id`='{$card_id}'");
         $card_type_arg = intval(self::getUniqueValueFromDB("SELECT `card_type_arg` FROM `card` WHERE `card_id`='{$card_id}'"));
 
+        // Extension : 7 et 8 additionnels -> icônes dédiées (7e ligne de SK_log.png)
+        $exp_colors = ['green' => 0, 'purple' => 1, 'yellow' => 2, 'black' => 3];
+        if (isset($exp_colors[$card_type]) && ($card_type_arg == 107 || $card_type_arg == 108)) {
+            $x = ($exp_colors[$card_type] + ($card_type_arg == 108 ? 4 : 0)) * -100;
+            return "<div class='icon_log' title='' style='background-position-x: {$x}%; background-position-y: -600%;'></div>";
+        }
+
+        // Extension : 0/14 -> icône 0 ou 14 sans bonus (6e ligne de SK_log.png)
+        if (isset($exp_colors[$card_type]) && $card_type_arg == 100) {
+            $choice = intval(self::getUniqueValueFromDB("SELECT `card_choice` FROM `card` WHERE `card_id`='{$card_id}'"));
+            $x = ($exp_colors[$card_type] + ($choice == 2 ? 4 : 0)) * -100;
+            return "<div class='icon_log' title='' style='background-position-x: {$x}%; background-position-y: -500%;'></div>";
+        }
 
         if ($card_type == 'green') {
             $type = 100;
@@ -1296,6 +1408,8 @@ class Game extends Table
                 return "<div class='icon_log' title='' style='background-position-x: -600%; background-position-y: -400%;'></div>";
             }
         }
+
+        return ''; // carte sans icône (ex : Wild avant l'étape 5) : évite de casser le message du journal
     }
 
     function getLogsSpecial($type)
@@ -1412,6 +1526,32 @@ class Game extends Table
                             'log1' => $log1,
                             'log' => $log,
 
+                        )
+                    );
+                }
+
+                if ($info >= 81 && $info <= 84) { // 8 additionnel
+                    $x = ($info - 81 + 4) * -100;
+                    $log = "<div class='icon_log' title='' style='background-position-x: {$x}%; background-position-y: -600%;'></div>";
+                    game::$instance->notifyAllPlayers(
+                        'message',
+                        clienttranslate('${player_name} wins the ${log} <b>(+5 Bonus)</b>'),
+                        array(
+                            'player_name' => $player_name,
+                            'log' => $log,
+                        )
+                    );
+                }
+
+                if ($info >= 91 && $info <= 94) { // 7 additionnel
+                    $x = ($info - 91) * -100;
+                    $log = "<div class='icon_log' title='' style='background-position-x: {$x}%; background-position-y: -600%;'></div>";
+                    game::$instance->notifyAllPlayers(
+                        'message',
+                        clienttranslate('${player_name} wins the ${log} <b>(-5 Bonus)</b>'),
+                        array(
+                            'player_name' => $player_name,
+                            'log' => $log,
                         )
                     );
                 }

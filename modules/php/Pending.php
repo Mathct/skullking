@@ -124,6 +124,15 @@ class Pending
             $card_id = end($explode);
             $type = Table::getUniqueValueFromDB("SELECT `card_type` FROM `card` WHERE `card_id`='{$card_id}'");
 
+             // Extension : 0/14 -> on demande d'abord la valeur (sauf si elle vient d'être choisie)
+            if ($varg2 != 'declared' && game::$instance->isExpansion()) {
+                $type_arg = intval(Table::getUniqueValueFromDB("SELECT `card_type_arg` FROM `card` WHERE `card_id`='{$card_id}'"));
+                if ($type_arg == 100) {
+                    game::$instance->addPending($this->player_id, "PlayZeroFourteen", $varg1);
+                    return;
+                }
+            }
+
             if ($this->player_pref_confirm == 1) {
 
                 if ($type != 'tigress') {
@@ -191,11 +200,9 @@ class Pending
 
                     }
 
-                    ////////////////////////////////////
-
-
-
-
+                    // pour le choix 0/14
+                    game::$instance->notifyCardChoice($card_id);
+                  
                     // calcul si requested_color doit être modifiée
 
 
@@ -342,8 +349,10 @@ class Pending
 
             }
 
-            ////////////////////////////////////
+            // pour le choix 0/14
+            game::$instance->notifyCardChoice($card_id);
 
+            
             // calcul si requested_color doit être modifiée
 
 
@@ -551,6 +560,39 @@ class Pending
         }
     }
 
+    function argPlayZeroFourteen($parg1, $parg2)
+    {
+        $ret = array();
+        $ret["selectable"] = array();
+        $ret["selected"] = array();
+        $ret['buttons'] = array();
+        $ret['title'] = clienttranslate('${actplayer} must play a card');
+        $ret['titleyou'] = clienttranslate('${you} must choose the value of the card:');
+
+        $ret["selected"][] = $parg1;
+
+        $ret['buttons'][] = 'zf_0';
+        $ret['buttons'][] = 'zf_14';
+        $ret['buttons'][] = 'cancel';
+
+        return $ret;
+    }
+
+    function PlayZeroFourteen($parg1, $parg2, $varg1, $varg2)
+    {
+        if ($varg1 == 'cancel') {
+            game::$instance->addPending($this->player_id, "PlayCard");
+        } else {
+            $explode = explode('_', $parg1);
+            $card_id = end($explode);
+            $choice = ($varg1 == 'zf_14') ? 2 : 1;   // 1 = 0, 2 = 14
+            game::$instance->DbQuery("UPDATE `card` SET `card_choice` = {$choice} WHERE `card_id` = '{$card_id}'");
+
+            // on rejoue le coup normal (confirmation comprise) sans redemander la valeur
+            $this->PlayCard(null, null, $parg1, 'declared');
+        }
+    }
+
     function argEndOfTurn($parg1, $parg2)
     {
         $ret = array();
@@ -604,6 +646,7 @@ class Pending
                     game::$instance->DbQuery("UPDATE `player` set `player_bonus_trick` = `player_bonus_trick` + 20 WHERE `player_id` = '{$winner}' ");
                     $bonus[] = 4;
                 }
+                game::$instance->addExpansionBonus($type_card, $type_arg_card, $winner, $bonus);
                 if (($type_card_winner == 'pirate') && ($type_card == 'mermaid')) {
                     game::$instance->DbQuery("UPDATE `player` set `player_bonus_trick` = `player_bonus_trick` + 20 WHERE `player_id` = '{$winner}' ");
                     $bonus[] = 5;
@@ -728,6 +771,7 @@ class Pending
                         game::$instance->DbQuery("UPDATE `player` set `player_bonus_trick` = `player_bonus_trick` + 20 WHERE `player_id` = '{$winner}' ");
                         $bonus[] = 4;
                     }
+                    game::$instance->addExpansionBonus($type_card, $type_arg_card, $winner, $bonus);
 
                     game::$instance->db_card->moveCard($card_played, 'discard', $winner);
                 }
@@ -846,6 +890,7 @@ class Pending
                     game::$instance->DbQuery("UPDATE `player` set `player_bonus_trick` = `player_bonus_trick` + 20 WHERE `player_id` = '{$winner}' ");
                     $bonus[] = 4;
                 }
+                game::$instance->addExpansionBonus($type_card, $type_arg_card, $winner, $bonus);
                 if (($type_card_winner == 'pirate') && ($type_card == 'mermaid')) {
                     game::$instance->DbQuery("UPDATE `player` set `player_bonus_trick` = `player_bonus_trick` + 20 WHERE `player_id` = '{$winner}' ");
                     $bonus[] = 5;
@@ -970,6 +1015,7 @@ class Pending
                         game::$instance->DbQuery("UPDATE `player` set `player_bonus_trick` = `player_bonus_trick` + 20 WHERE `player_id` = '{$winner}' ");
                         $bonus[] = 4;
                     }
+                    game::$instance->addExpansionBonus($type_card, $type_arg_card, $winner, $bonus);
 
                     game::$instance->db_card->moveCard($card_played, 'discard', $winner);
                 }
