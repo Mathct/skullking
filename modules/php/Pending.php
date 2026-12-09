@@ -764,7 +764,9 @@ class Pending
             if (game::$instance->getGameStateValue("pirate_powers_mode") == 2) {
                 if ($type_card_winner == 'pirate') {
                     $pirate_power = 1;
-                    game::$instance->addPending($winner, "Power" . $type_arg_card_winner, $winner);
+                    // Mary Thorne (pirate 6) -> Power7 : Power6 est déjà le pouvoir de fin de manche de Harry
+                    $power = ($type_arg_card_winner == 6) ? "Power7" : "Power" . $type_arg_card_winner;
+                    game::$instance->addPending($winner, $power, $winner);
                 }
             }
         }

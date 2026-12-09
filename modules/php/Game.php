@@ -225,7 +225,7 @@ class Game extends Table
                 $cards[] = array("type" => $color, "type_arg" => 100, "nbr" => 1); // 0/14
             }
             $cards[] = array("type" => 'wild', "type_arg" => 15, "nbr" => 1);     // Wild 15
-            //$cards[] = array("type" => 'pirate', "type_arg" => 6, "nbr" => 1);  // Mary Thorne -> étape 6
+            $cards[] = array("type" => 'pirate', "type_arg" => 6, "nbr" => 1);    // Mary Thorne
         }
 
         $this->db_card->createCards($cards, 'deck');
