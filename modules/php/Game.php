@@ -87,6 +87,7 @@ class Game extends Table
             "harry_container" => 28,
             "end_of_game" => 29,
             "kraken_first_card" => 30,
+            "mary_card" => 31,              // extension : id de la carte imposée par Mary Thorne
 
 
         ]);
@@ -161,6 +162,7 @@ class Game extends Table
         $this->setGameStateInitialValue("harry_container", 0);
         $this->setGameStateInitialValue("end_of_game", 0);
         $this->setGameStateInitialValue("kraken_first_card", 0);
+        $this->setGameStateInitialValue("mary_card", 0);
 
         
 
@@ -1343,8 +1345,13 @@ class Game extends Table
         }
 
         // Extension : 0/14 -> icône 0 ou 14 sans bonus (6e ligne de SK_log.png)
+        //             pas encore annoncé (ex. log privé de Mary) -> icône 0/14 (7e ligne, colonnes 9 à 12)
         if (isset($exp_colors[$card_type]) && $card_type_arg == 100) {
             $choice = intval(self::getUniqueValueFromDB("SELECT `card_choice` FROM `card` WHERE `card_id`='{$card_id}'"));
+            if ($choice == 0) {
+                $x = ($exp_colors[$card_type] + 8) * -100;
+                return "<div class='icon_log' title='' style='background-position-x: {$x}%; background-position-y: -600%;'></div>";
+            }
             $x = ($exp_colors[$card_type] + ($choice == 2 ? 4 : 0)) * -100;
             return "<div class='icon_log' title='' style='background-position-x: {$x}%; background-position-y: -500%;'></div>";
         }
@@ -1991,7 +1998,10 @@ class Game extends Table
         $nbre_players = count($players);
 
 
-        if ((($new_round_nb == 10) && ($nbre_players == 8)) || (($new_round_nb == 9) && ($nbre_players == 8))) {
+        // Extension : paquet de 84 cartes min. -> 10 cartes possibles même à 8 joueurs, pas de limite
+        if ($this->isExpansion()) {
+            $nb_cards = $new_round_nb;
+        } elseif ((($new_round_nb == 10) && ($nbre_players == 8)) || (($new_round_nb == 9) && ($nbre_players == 8))) {
             $nb_cards = 8;
         } elseif (($new_round_nb == 10) && ($nbre_players == 7)) {
             $nb_cards = 9;
@@ -2004,6 +2014,7 @@ class Game extends Table
         // Extension : remise à zéro des choix (0/14, Wild) avant la distribution
         if ($this->isExpansion()) {
             self::DbQuery("UPDATE `card` SET `card_choice` = 0");
+            $this->setGameStateValue("mary_card", 0);
         }
 
         foreach ($players as $player) {

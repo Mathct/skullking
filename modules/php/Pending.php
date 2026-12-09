@@ -98,6 +98,17 @@ class Pending
                         $ret["selectable"][] = 'my_cards_item_' . $card;
                     }
             }
+
+            // Extension : Mary Thorne -> seule la carte tirée est jouable
+            // (on ignore la couleur demandée, le Kraken et la Baleine)
+            if (game::$instance->isExpansion()) {
+                $mary_card = game::$instance->getGameStateValue("mary_card");
+                if (($mary_card != 0) && in_array($mary_card, $all_cards)) {
+                    $ret["selectable"] = array('my_cards_item_' . $mary_card);
+                    $ret['title'] = clienttranslate('${actplayer} must play the card drawn by Mary Thorne');
+                    $ret['titleyou'] = clienttranslate('Mary Thorne: ${you} must play the drawn card');
+                }
+            }
         }
 
         return $ret;
@@ -870,6 +881,9 @@ class Pending
         game::$instance->setGameStateValue("white_whale", 0);
         game::$instance->setGameStateValue("loot_nb_in_turn", 0);
         game::$instance->setGameStateValue("kraken_first_card", 0);
+        if (game::$instance->isExpansion()) {
+            game::$instance->setGameStateValue("mary_card", 0);
+        }
 
         // CHANGE FIRST PLAYER TRICK
         game::$instance->setGameStateValue("first_player_trick", $winner);

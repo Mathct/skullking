@@ -1261,4 +1261,128 @@ trait PiratesTrait  // ATTENTION
             }
         }
     }
+
+    //////////////////////// MARY THORNE (extension) ///////////////////////////////
+
+    public function argPower7($parg1, $parg2)
+    {
+        $ret = array();
+        $ret["selectable"] = array();
+        $ret["selected"] = array();
+        $ret['buttons'] = array();
+        $ret['title'] = clienttranslate('${actplayer} must choose any player who will play a random card from their hand in the next trick thanks to Mary Thorne');
+        $ret['titleyou'] = clienttranslate('Mary Thorne: ${you} must choose any player who will play a random card from their hand in the next trick');
+
+        return $ret;
+    }
+
+    public function Power7($parg1, $parg2, $varg1, $varg2)
+    {
+        game::$instance->notifyPlayer($this->player_id, 'rosieEffect', '', array());
+        game::$instance->setGameStateValue("rosie_container", $this->player_id);
+        game::$instance->addPending($this->player_id, "Power7_Step2", $parg1);
+    }
+
+    public function argPower7_Step2($parg1, $parg2)
+    {
+        $ret = $this->argPower7($parg1, $parg2);
+
+        $players = Table::getObjectListFromDB("SELECT `player_id` FROM `player`", true);
+        foreach ($players as $player) {
+            $ret["selectable"][] = 'rosie_' . $player;
+        }
+
+        return $ret;
+    }
+
+    public function Power7_Step2($parg1, $parg2, $varg1, $varg2)
+    {
+        if ($this->player_pref_confirm == 1) {
+            $this->maryThorneApply($varg1);
+        }
+
+        if ($this->player_pref_confirm == 2) {
+            game::$instance->addPending($this->player_id, "Power7_Step2_Confirm", $varg1, $parg1);
+        }
+    }
+
+    public function argPower7_Step2_Confirm($parg1, $parg2)
+    {
+        $ret = $this->argPower7($parg1, $parg2);
+        $ret['titleyou'] = clienttranslate('${you} must confirm');
+
+        $ret["selected"][] = $parg1;
+        $ret['buttons'][] = 'yes';
+        $ret['buttons'][] = 'no';
+
+        return $ret;
+    }
+
+    public function Power7_Step2_Confirm($parg1, $parg2, $varg1, $varg2)
+    {
+        if ($varg1 == 'no') {
+            game::$instance->addPending($this->player_id, "Power7_Step2", $parg2);
+        }
+
+        if ($varg1 == 'yes') {
+            $this->maryThorneApply($parg1);
+        }
+    }
+
+    // Tirage de la carte + reconstruction du pli suivant (le gagnant commence)
+    private function maryThorneApply($select_id)
+    {
+        $explode = explode('_', $select_id);
+        $target_id = end($explode);
+        $target_name = Table::getUniqueValueFromDB("SELECT `player_name` FROM `player` WHERE `player_id` = '{$target_id}'");
+
+        // tirage au hasard (aléatoire BGA) dans la main de la cible
+        // (main jamais vide : le dernier pli passe par EndOfRound)
+        $hand = Table::getObjectListFromDB("SELECT `card_id` FROM `card` WHERE `card_location` = 'hand' AND `card_location_arg` = '{$target_id}'", true);
+        $card_id = $hand[\bga_rand(0, count($hand) - 1)];
+        game::$instance->setGameStateValue("mary_card", $card_id);
+
+        // message public : la carte n'est pas révélée
+        game::$instance->notifyAllPlayers(
+            'message',
+            clienttranslate('${player_name} uses Mary Thorne: ${player_name2} will have to play a random card from their hand in the next trick.'),
+            array(
+                'player_name' => $this->player_name,
+                'player_name2' => $target_name,
+            )
+        );
+
+        // message privé : seule la cible voit la carte
+        game::$instance->notifyPlayer(
+            $target_id,
+            'message',
+            clienttranslate('Mary Thorne: you will have to play ${card} in the next trick.'),
+            array(
+                'card' => game::$instance->getLogsType($card_id),
+            )
+        );
+
+        // NOUVEL ORDRE PENDING (le gagnant du pli commence)
+        $nextplayer = $this->player_id;
+        Table::DbQuery("DELETE FROM `pending`;");
+        $count_players = count(Table::getObjectListFromDB("SELECT `player_id` `id` FROM `player`", true));
+        for ($i = 1; $i <= $count_players; $i++) {
+            game::$instance->addPendingFirst($nextplayer, "PlayCard");
+            $nextplayer = game::$instance->getPlayerAfter($nextplayer);
+        }
+
+        game::$instance->setGameStateValue("rosie_container", 0);
+        game::$instance->notifyPlayer($this->player_id, 'rosieEffectDone', '', array());
+
+        game::$instance->notifyAllPlayers('message', clienttranslate('${message}'), [
+            'message' => [
+                'log' => '<div class="notif_newTurn">${turn}</div>',
+                'args' => [
+                    'turn' => clienttranslate('New Trick'),
+                    'i18n' => ['turn']
+                ],
+                'type' => 'newRound'
+            ]
+        ]);
+    }
 }
