@@ -294,6 +294,15 @@ define(["dojo", "dojo/_base/declare", "ebg/core/gamegui", "ebg/counter", "ebg/st
               if (args.buttons[nb] == "zf_14") {
                 this.addActionButton("zf_14", "14", "onOpButton", null, null, "blue");
               }
+              if (args.buttons[nb] == "wild_green") {
+                this.addActionButton("wild_green", _("Green"), "onOpButton", null, null, "blue");
+              }
+              if (args.buttons[nb] == "wild_purple") {
+                this.addActionButton("wild_purple", _("Purple"), "onOpButton", null, null, "blue");
+              }
+              if (args.buttons[nb] == "wild_yellow") {
+                this.addActionButton("wild_yellow", _("Yellow"), "onOpButton", null, null, "blue");
+              }
               if (args.buttons[nb] == "validatemulti") {
                 this.addActionButton("validatemulti", _("Validate selection"), "onOpValidate_Multi_Bendt", null, null, "blue");
                 dojo.addClass("validatemulti", "disabled");

@@ -131,6 +131,21 @@ class Pending
                     game::$instance->addPending($this->player_id, "PlayZeroFourteen", $varg1);
                     return;
                 }
+
+                if ($type == 'wild') {
+                    $requested = game::$instance->getGameStateValue("requested_color");
+                    if ($requested >= 1 && $requested <= 3) {
+                        // couleur demandée vert / violet / jaune : le Wild la prend automatiquement
+                        game::$instance->DbQuery("UPDATE `card` SET `card_choice` = {$requested} WHERE `card_id` = '{$card_id}'");
+                    } elseif ($requested == 4) {
+                        // noir demandé : pas de couleur, le Wild perd
+                        game::$instance->DbQuery("UPDATE `card` SET `card_choice` = 0 WHERE `card_id` = '{$card_id}'");
+                    } else {
+                        // pas de couleur demandée : le joueur choisit
+                        game::$instance->addPending($this->player_id, "PlayWild", $varg1);
+                        return;
+                    }
+                }
             }
 
             if ($this->player_pref_confirm == 1) {
@@ -211,6 +226,14 @@ class Pending
                             game::$instance->setGameStateValue("requested_color_cannot_change", 1);
                             $index = array_search($type, $this->color);
                             game::$instance->setGameStateValue("requested_color", $index + 1);
+                        }
+
+                        if ($type == 'wild') {
+                            $wild_choice = intval(Table::getUniqueValueFromDB("SELECT `card_choice` FROM `card` WHERE `card_id`='{$card_id}'"));
+                            if ($wild_choice >= 1 && $wild_choice <= 3) {
+                                game::$instance->setGameStateValue("requested_color_cannot_change", 1);
+                                game::$instance->setGameStateValue("requested_color", $wild_choice);
+                            }
                         }
 
                         if (($type == 'pirate') || ($type == 'mermaid') || ($type == 'skull_king') || ($type == 'white_whale')) {
@@ -361,6 +384,14 @@ class Pending
                     game::$instance->setGameStateValue("requested_color_cannot_change", 1);
                     $index = array_search($type, $this->color);
                     game::$instance->setGameStateValue("requested_color", $index + 1);
+                }
+
+                if ($type == 'wild') {
+                    $wild_choice = intval(Table::getUniqueValueFromDB("SELECT `card_choice` FROM `card` WHERE `card_id`='{$card_id}'"));
+                    if ($wild_choice >= 1 && $wild_choice <= 3) {
+                        game::$instance->setGameStateValue("requested_color_cannot_change", 1);
+                        game::$instance->setGameStateValue("requested_color", $wild_choice);
+                    }
                 }
 
                 if (($type == 'pirate') || ($type == 'mermaid') || ($type == 'skull_king') || ($type == 'white_whale')) {
@@ -589,6 +620,41 @@ class Pending
             game::$instance->DbQuery("UPDATE `card` SET `card_choice` = {$choice} WHERE `card_id` = '{$card_id}'");
 
             // on rejoue le coup normal (confirmation comprise) sans redemander la valeur
+            $this->PlayCard(null, null, $parg1, 'declared');
+        }
+    }
+
+    function argPlayWild($parg1, $parg2)
+    {
+        $ret = array();
+        $ret["selectable"] = array();
+        $ret["selected"] = array();
+        $ret['buttons'] = array();
+        $ret['title'] = clienttranslate('${actplayer} must play a card');
+        $ret['titleyou'] = clienttranslate('${you} must choose the suit of the Wild 15:');
+
+        $ret["selected"][] = $parg1;
+
+        $ret['buttons'][] = 'wild_green';
+        $ret['buttons'][] = 'wild_purple';
+        $ret['buttons'][] = 'wild_yellow';
+        $ret['buttons'][] = 'cancel';
+
+        return $ret;
+    }
+
+    function PlayWild($parg1, $parg2, $varg1, $varg2)
+    {
+        if ($varg1 == 'cancel') {
+            game::$instance->addPending($this->player_id, "PlayCard");
+        } else {
+            $explode = explode('_', $parg1);
+            $card_id = end($explode);
+            $choices = ['wild_green' => 1, 'wild_purple' => 2, 'wild_yellow' => 3];
+            $choice = $choices[$varg1];
+            game::$instance->DbQuery("UPDATE `card` SET `card_choice` = {$choice} WHERE `card_id` = '{$card_id}'");
+
+            // on rejoue le coup normal (confirmation comprise) sans redemander la couleur
             $this->PlayCard(null, null, $parg1, 'declared');
         }
     }

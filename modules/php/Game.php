@@ -610,8 +610,15 @@ class Game extends Table
 
             elseif ($type == 'loot') {
                 $ordre_card_type[] = 'escape';
-            } 
-            
+            }
+
+            elseif ($type == 'wild') {
+                // Extension : le Wild compte comme une carte de sa couleur (utile pour le Kraken)
+                $wild_choice = intval(self::getUniqueValueFromDB("SELECT `card_choice` FROM `card` WHERE `card_location` = 'table' AND `card_location_arg` = '{$player}'"));
+                $wild_colors = [1 => 'green', 2 => 'purple', 3 => 'yellow'];
+                $ordre_card_type[] = $wild_colors[$wild_choice] ?? 'wild';
+            }
+
             else {
                 $ordre_card_type[] = $type;
             }
@@ -647,13 +654,23 @@ class Game extends Table
             $max_value = -1;
             foreach ($ordre_players as $player) {
                 $card = self::getObjectFromDB("SELECT `card_type` `type`, `card_type_arg` `type_arg`, `card_choice` `choice` FROM `card` WHERE `card_location` = 'table' AND `card_location_arg` = '{$player}'");
-                if ($card == null || !isset($best_value[$card['type']])) {
+                if ($card == null) {
+                    continue;
+                }
+                $suit = $card['type'];
+                if ($suit == 'wild') {
+                    // Wild 15 : couleur choisie (1 vert, 2 violet, 3 jaune) ; 0 = noir demandé -> il ne gagne pas sa couleur
+                    $wild_colors = [1 => 'green', 2 => 'purple', 3 => 'yellow'];
+                    $suit = $wild_colors[intval($card['choice'])] ?? null;
+                    $value = 15;
+                } elseif (isset($best_value[$suit])) {
+                    $value = $this->getCardValue($card);
+                } else {
                     continue; // carte spéciale : pas concernée
                 }
-                $value = $this->getCardValue($card);
-                if ($value > $best_value[$card['type']]) {
-                    $best_value[$card['type']] = $value;
-                    $best_player[$card['type']] = $player;
+                if ($suit !== null && $value > $best_value[$suit]) {
+                    $best_value[$suit] = $value;
+                    $best_player[$suit] = $player;
                 }
                 // Pour la Baleine : tous les joueurs ayant la plus forte valeur, toutes couleurs confondues
                 if ($value > $max_value) {
@@ -1332,6 +1349,13 @@ class Game extends Table
             return "<div class='icon_log' title='' style='background-position-x: {$x}%; background-position-y: -500%;'></div>";
         }
 
+        // Extension : Wild 15 -> 15 de la couleur choisie (6e ligne, colonnes 9 à 11) ; noir demandé -> Wild neutre (colonne 12)
+        if ($card_type == 'wild') {
+            $choice = intval(self::getUniqueValueFromDB("SELECT `card_choice` FROM `card` WHERE `card_id`='{$card_id}'"));
+            $x = ($choice >= 1 && $choice <= 3) ? (7 + $choice) * -100 : -1100;
+            return "<div class='icon_log' title='' style='background-position-x: {$x}%; background-position-y: -500%;'></div>";
+        }
+
         if ($card_type == 'green') {
             $type = 100;
             $type = $type + $card_type_arg;
@@ -1977,7 +2001,10 @@ class Game extends Table
 
         $this->setGameStateValue("round_max_bid", $nb_cards);
 
-
+        // Extension : remise à zéro des choix (0/14, Wild) avant la distribution
+        if ($this->isExpansion()) {
+            self::DbQuery("UPDATE `card` SET `card_choice` = 0");
+        }
 
         foreach ($players as $player) {
 
