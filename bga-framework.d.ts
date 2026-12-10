@@ -99,7 +99,7 @@ interface Player {
   beginner: boolean;
   color: string;
   eliminated: number;
-  id: string;
+  id: string | number;
   is_ai: string;
   name: string;
   score: string;
