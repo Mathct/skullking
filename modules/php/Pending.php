@@ -120,7 +120,51 @@ class Pending
             $player_turn = Table::getUniqueValueFromDB("SELECT `player_turn` FROM `player` WHERE `player_id`='{$this->player_id}'");
             $all_cards = Table::getObjectListFromDB("SELECT `card_id` FROM `card` WHERE `card_location` = 'hand' AND `card_location_arg` = '{$this->player_id}'", true);
 
-            if (($player_turn == 1) && ($all_cards != null))  // fin de tour 
+            if (game::$instance->isExpansion()) {
+                // The Last Volley : le joueur n'a plus de carte (carte en plus déjà jouée) -> il saute le dernier pli
+                if (($player_turn == 0) && ($all_cards == null)) {
+                    game::$instance->DbQuery("UPDATE `player` set `player_turn` = 1 WHERE `player_id` = '{$this->player_id}'");
+                    game::$instance->addPendingFirst($this->player_id, "PlayCard");
+                    game::$instance->notifyAllPlayers('message', clienttranslate('${player_name} skips the last trick (${log})'), array(
+                        'player_name' => $this->player_name,
+                        'log' => game::$instance->getLogsType(Table::getUniqueValueFromDB("SELECT `card_id` FROM `card` WHERE `card_type` = 'last_volley'")),
+                    ));
+                    return;
+                }
+
+                // The Last Volley : tous ont joué -> son joueur joue une carte en plus dans le même pli
+                if ($player_turn == 1) {
+                    $volley = Table::getObjectFromDB("SELECT `card_id` `id`, `card_location_arg` `player` FROM `card` WHERE `card_location` = 'table' AND `card_type` = 'last_volley' AND `card_location_arg` != 0");
+                    if ($volley != null) {
+                        $volley_hand = Table::getUniqueValueFromDB("SELECT COUNT(*) FROM `card` WHERE `card_location` = 'hand' AND `card_location_arg` = '{$volley['player']}'");
+                        if ($volley_hand > 0) {   // sinon c'était sa dernière carte : excuse, pas de carte en plus
+                            game::$instance->DbQuery("UPDATE `card` SET `card_location_arg` = 0 WHERE `card_id` = '{$volley['id']}'");
+                            game::$instance->DbQuery("UPDATE `player` set `player_turn` = 0 WHERE `player_id` = '{$volley['player']}'");
+                            game::$instance->setGameStateValue("volley_player", $volley['player']);
+                            $volley_name = Table::getUniqueValueFromDB("SELECT `player_name` FROM `player` WHERE `player_id` = '{$volley['player']}'");
+                            game::$instance->notifyAllPlayers('message', clienttranslate('${player_name} plays an additional card thanks to ${log}'), array(
+                                'player_name' => $volley_name,
+                                'log' => game::$instance->getLogsType($volley['id']),
+                            ));
+                            game::$instance->addPending($this->player_id, "PlayCard");     // retour au premier joueur -> fin de pli ensuite
+                            game::$instance->addPending($volley['player'], "PlayCard");    // la carte en plus d'abord
+                            return;
+                        }
+                    }
+                }
+
+                // The Last Volley : le premier joueur a vidé sa main avec la carte en plus, mais les autres ont encore des cartes
+                // -> simple fin de pli (pas de fin de manche)
+                if (($player_turn == 1) && ($all_cards == null)) {
+                    $cards_left = Table::getUniqueValueFromDB("SELECT COUNT(*) FROM `card` WHERE `card_location` = 'hand'");
+                    if ($cards_left > 0) {
+                        game::$instance->addPending($this->player_id, "EndOfTurn");
+                        return;
+                    }
+                }
+            }
+
+            if (($player_turn == 1) && ($all_cards != null))  // fin de tour
             {
                 game::$instance->addPending($this->player_id, "EndOfTurn");
             }
@@ -247,7 +291,7 @@ class Pending
                             }
                         }
 
-                        if (($type == 'pirate') || ($type == 'mermaid') || ($type == 'skull_king') || ($type == 'white_whale')) {
+                        if (($type == 'pirate') || ($type == 'mermaid') || ($type == 'skull_king') || ($type == 'white_whale') || ($type == 'stingray') || ($type == 'first_mate')) {
                             game::$instance->setGameStateValue("requested_color_cannot_change", 1);
                         }
 
@@ -263,7 +307,7 @@ class Pending
                     }
 
                     if (game::$instance->getGameStateValue("requested_color_cannot_change") == 1) {
-                        if (($type == 'kraken')||($type == 'white_whale')) {
+                        if (($type == 'kraken') || ($type == 'white_whale') || ($type == 'stingray')) {
                             game::$instance->setGameStateValue("requested_color", 0);
                         }
                     }
@@ -405,7 +449,7 @@ class Pending
                     }
                 }
 
-                if (($type == 'pirate') || ($type == 'mermaid') || ($type == 'skull_king') || ($type == 'white_whale')) {
+                if (($type == 'pirate') || ($type == 'mermaid') || ($type == 'skull_king') || ($type == 'white_whale') || ($type == 'stingray') || ($type == 'first_mate')) {
                     game::$instance->setGameStateValue("requested_color_cannot_change", 1);
                 }
 
@@ -419,7 +463,7 @@ class Pending
             }
 
             if (game::$instance->getGameStateValue("requested_color_cannot_change") == 1) {
-                if (($type == 'kraken')||($type == 'white_whale')) {
+                if (($type == 'kraken') || ($type == 'white_whale') || ($type == 'stingray')) {
                     game::$instance->setGameStateValue("requested_color", 0);
                 }
             }
@@ -670,6 +714,127 @@ class Pending
         }
     }
 
+    // Extension : Walk the Plank -> en fin de pli, son joueur retire un pirate (pirate, Mary, Tigresse jouée en pirate)
+    // Retourne true si un choix est demandé : la fin de pli ($end_function) sera relancée après le choix.
+    function plankCheck($end_function)
+    {
+        if (!game::$instance->isExpansion() || (game::$instance->getGameStateValue("walk_plank_done") == 1)) {
+            return false;
+        }
+        $plank_player = Table::getUniqueValueFromDB("SELECT `card_location_arg` FROM `card` WHERE `card_location` = 'table' AND `card_type` = 'walk_plank'");
+        if ($plank_player == null) {
+            return false;
+        }
+        game::$instance->setGameStateValue("walk_plank_done", 1);   // une seule fois par pli (aucune boucle possible)
+
+        // Joueur zombie : pas de question, aucun pirate retiré
+        $zombie = Table::getUniqueValueFromDB("SELECT `player_zombie` FROM `player` WHERE `player_id` = '{$plank_player}'");
+        if ($zombie == 1) {
+            return false;
+        }
+
+        $pirates = $this->plankPirates();
+        if (count($pirates) == 0) {
+            return false;
+        }
+        if (count($pirates) == 1) {
+            $this->plankRemove($pirates[0], $plank_player);
+            return false;
+        }
+        // Plusieurs pirates : le joueur de Walk the Plank choisit, puis la fin de pli reprend
+        game::$instance->addPending($this->player_id, $end_function);
+        game::$instance->addPending($plank_player, "PlankChoice");
+        return true;
+    }
+
+    function plankPirates()
+    {
+        $sql = "SELECT `card_id` FROM `card` WHERE `card_location` = 'table' AND (`card_type` = 'pirate'";
+        if (game::$instance->getGameStateValue("tigress_role") == 1) {
+            $sql .= " OR `card_type` = 'tigress'";
+        }
+        $sql .= ")";
+        return Table::getObjectListFromDB($sql, true);
+    }
+
+    function plankRemove($card_id, $plank_player)
+    {
+        $log_pirate = game::$instance->getLogsType($card_id);
+        $plank_id = Table::getUniqueValueFromDB("SELECT `card_id` FROM `card` WHERE `card_location` = 'table' AND `card_type` = 'walk_plank'");
+        $log_plank = game::$instance->getLogsType($plank_id);
+        $plank_name = Table::getUniqueValueFromDB("SELECT `player_name` FROM `player` WHERE `player_id` = '{$plank_player}'");
+
+        // Nom du pirate retiré, en rouge comme quand il est joué (pirate classique ou Tigresse)
+        $pirate = Table::getObjectFromDB("SELECT `card_type` `type`, `card_type_arg` `type_arg` FROM `card` WHERE `card_id` = '{$card_id}'");
+        $pirate_name = ($pirate['type'] == 'tigress')
+            ? game::$instance->_SPECIAL_CARDS["tigress"]['name2']
+            : game::$instance->_PIRATE_CARDS[$pirate['type_arg']]['name'];
+
+        game::$instance->db_card->moveCard($card_id, 'discard', 0);
+
+        game::$instance->notifyAllPlayers(
+            'plankRemove',
+            clienttranslate('${player_name} makes ${log1} ${name} walk the plank with ${log}'),
+            array(
+                'player_name' => $plank_name,
+                'card_id' => $card_id,
+                'log1' => $log_pirate,
+                'name' => [
+                    'log' => '<b style="color: #FF0000;">${pirate_name}</b>',
+                    'args' => ['pirate_name' => $pirate_name, 'i18n' => ['pirate_name']]
+                ],
+                'log' => $log_plank,
+            )
+        );
+    }
+
+    function argPlankChoice($parg1, $parg2)
+    {
+        $ret = array();
+        $ret["selectable"] = array();
+        $ret["selected"] = array();
+        $ret['buttons'] = array();
+        $ret['title'] = clienttranslate('${actplayer} must choose a Pirate to walk the plank');
+        $ret['titleyou'] = clienttranslate('Walk the Plank: ${you} must choose a Pirate to remove from the trick');
+
+        foreach ($this->plankPirates() as $id) {
+            $ret["selectable"][] = 'table_cards_item_' . $id;
+        }
+        return $ret;
+    }
+
+    function PlankChoice($parg1, $parg2, $varg1, $varg2)
+    {
+        if ($this->player_pref_confirm == 2) {
+            game::$instance->addPending($this->player_id, "PlankChoice_Confirm", $varg1);
+            return;
+        }
+        $explode = explode('_', $varg1);
+        $this->plankRemove(end($explode), $this->player_id);
+    }
+
+    function argPlankChoice_Confirm($parg1, $parg2)
+    {
+        $ret = $this->argPlankChoice($parg1, $parg2);
+        $ret["selectable"] = array();
+        $ret["selected"][] = $parg1;
+        $ret['titleyou'] = clienttranslate('${you} must confirm');
+        $ret['buttons'][] = 'yes';
+        $ret['buttons'][] = 'no';
+        return $ret;
+    }
+
+    function PlankChoice_Confirm($parg1, $parg2, $varg1, $varg2)
+    {
+        if ($varg1 == 'no') {
+            game::$instance->addPending($this->player_id, "PlankChoice");
+        }
+        if ($varg1 == 'yes') {
+            $explode = explode('_', $parg1);
+            $this->plankRemove(end($explode), $this->player_id);
+        }
+    }
+
     function argEndOfTurn($parg1, $parg2)
     {
         $ret = array();
@@ -684,6 +849,11 @@ class Pending
 
     function EndOfTurn($parg1, $parg2, $varg1, $varg2)
     {
+        // Extension : Walk the Plank (retrait d'un pirate avant le calcul du gagnant)
+        if ($this->plankCheck("EndOfTurn")) {
+            return;
+        }
+
         // WINNER
         $winner = game::$instance->winnerOfTrick();
 
@@ -724,6 +894,7 @@ class Pending
                     $bonus[] = 4;
                 }
                 game::$instance->addExpansionBonus($type_card, $type_arg_card, $winner, $bonus);
+                game::$instance->addFirstMateBonus($type_card, $type_card_winner, $winner, $bonus);
                 if (($type_card_winner == 'pirate') && ($type_card == 'mermaid')) {
                     game::$instance->DbQuery("UPDATE `player` set `player_bonus_trick` = `player_bonus_trick` + 20 WHERE `player_id` = '{$winner}' ");
                     $bonus[] = 5;
@@ -779,6 +950,17 @@ class Pending
                     $power = ($type_arg_card_winner == 6) ? "Power7" : "Power" . $type_arg_card_winner;
                     game::$instance->addPending($winner, $power, $winner);
                 }
+                // Extension : First Mate Con gagne -> il pourra utiliser les pouvoirs des pirates capturés
+                if (game::$instance->isExpansion() && ($type_card_winner == 'first_mate')) {
+                    $ids = implode(',', array_map('intval', $cards_played));
+                    $captured = Table::getObjectListFromDB("SELECT `card_type_arg` FROM `card` WHERE `card_id` IN ({$ids}) AND `card_type` = 'pirate'", true);
+                    $mask = 0;
+                    foreach ($captured as $n) {
+                        $mask |= (1 << intval($n));
+                    }
+                    game::$instance->setGameStateValue("con_powers", $mask);
+                    game::$instance->setGameStateValue("con_player", $winner);
+                }
             }
         }
 
@@ -786,13 +968,19 @@ class Pending
 
             $cards = Table::getObjectListFromDB("SELECT `card_id` `id`, `card_type` type, `card_type_arg` type_arg, `card_location` location, `card_location_arg` location_arg FROM `card` WHERE `card_location` = 'table'");
 
+            // Extension : pas de Kraken actif (absent, ou détruit par Davy Jones) = pli sans carte gagnante, défaussé
+            $no_kraken = (Table::getUniqueValueFromDB("SELECT COUNT(*) FROM `card` WHERE `card_location` = 'table' AND `card_type` = 'kraken'") == 0)
+                || (Table::getUniqueValueFromDB("SELECT COUNT(*) FROM `card` WHERE `card_location` = 'table' AND `card_type` = 'davy_jones'") > 0);
+
             foreach ($cards_played as $card_played) {
                 game::$instance->db_card->moveCard($card_played, 'discard', 0);
             }
 
             game::$instance->notifyAllPlayers(
                 'krakenEffect',
-                clienttranslate('${log} destroys the trick and ${player_name} begins the next trick'),
+                $no_kraken
+                    ? clienttranslate('No card can win the trick: it is discarded and ${player_name} begins the next trick')
+                    : clienttranslate('${log} destroys the trick and ${player_name} begins the next trick'),
                 array(
                     'player_name' => $winner_name,
                     'cards' => $cards,
@@ -804,7 +992,9 @@ class Pending
         }
 
         if (game::$instance->getGameStateValue("white_whale") == 1) {
-            if ($type_card_winner == 'white_whale') {
+            // Extension : le Spotted Stingray utilise la mécanique de la Baleine
+            $sea_log = (game::$instance->isExpansion() && (game::$instance->getGameStateValue("stingray") == 1)) ? 'stingray' : 'white_whale';
+            if (($type_card_winner == 'white_whale') || ($type_card_winner == 'stingray')) {
 
                 $cards = Table::getObjectListFromDB("SELECT `card_id` `id`, `card_type` type, `card_type_arg` type_arg, `card_location` location, `card_location_arg` location_arg FROM `card` WHERE `card_location` = 'table'");
 
@@ -819,7 +1009,7 @@ class Pending
                     array(
                         'player_name' => $winner_name,
                         'cards' => $cards,
-                        'log' => game::$instance->getLogsSpecial('white_whale'),
+                        'log' => game::$instance->getLogsSpecial($sea_log),
 
 
                     )
@@ -862,7 +1052,7 @@ class Pending
                         'winner_id' => $winner,
                         'winner_infos' => $winner_infos,
                         'player_name' => $winner_name,
-                        'log' => game::$instance->getLogsSpecial('white_whale'),
+                        'log' => game::$instance->getLogsSpecial($sea_log),
 
                     )
                 );
@@ -883,6 +1073,9 @@ class Pending
         game::$instance->setGameStateValue("kraken_first_card", 0);
         if (game::$instance->isExpansion()) {
             game::$instance->setGameStateValue("mary_card", 0);
+            game::$instance->setGameStateValue("stingray", 0);
+            game::$instance->setGameStateValue("walk_plank_done", 0);
+            game::$instance->setGameStateValue("volley_player", 0);
         }
 
         // CHANGE FIRST PLAYER TRICK
@@ -934,6 +1127,11 @@ class Pending
 
     function EndOfRound($parg1, $parg2, $varg1, $varg2)
     {
+        // Extension : Walk the Plank (retrait d'un pirate avant le calcul du gagnant)
+        if ($this->plankCheck("EndOfRound")) {
+            return;
+        }
+
         $winner = game::$instance->winnerOfTrick();
 
         $pirate_power = 0;
@@ -973,6 +1171,7 @@ class Pending
                     $bonus[] = 4;
                 }
                 game::$instance->addExpansionBonus($type_card, $type_arg_card, $winner, $bonus);
+                game::$instance->addFirstMateBonus($type_card, $type_card_winner, $winner, $bonus);
                 if (($type_card_winner == 'pirate') && ($type_card == 'mermaid')) {
                     game::$instance->DbQuery("UPDATE `player` set `player_bonus_trick` = `player_bonus_trick` + 20 WHERE `player_id` = '{$winner}' ");
                     $bonus[] = 5;
@@ -1026,6 +1225,15 @@ class Pending
                     $pirate_power = 1;
                     game::$instance->addPending($winner, "Power6", $winner);
                 }
+                // Extension : First Mate Con a capturé Harry au dernier pli -> seul pouvoir utilisable
+                if (game::$instance->isExpansion() && ($type_card_winner == 'first_mate')) {
+                    $ids = implode(',', array_map('intval', $cards_played));
+                    $harry = Table::getUniqueValueFromDB("SELECT COUNT(*) FROM `card` WHERE `card_id` IN ({$ids}) AND `card_type` = 'pirate' AND `card_type_arg` = 5");
+                    if ($harry > 0) {
+                        $pirate_power = 1;
+                        game::$instance->addPending($winner, "Power6", $winner);
+                    }
+                }
             }
         }
 
@@ -1033,13 +1241,19 @@ class Pending
 
             $cards = Table::getObjectListFromDB("SELECT `card_id` `id`, `card_type` type, `card_type_arg` type_arg, `card_location` location, `card_location_arg` location_arg FROM `card` WHERE `card_location` = 'table'");
 
+            // Extension : pas de Kraken actif (absent, ou détruit par Davy Jones) = pli sans carte gagnante, défaussé
+            $no_kraken = (Table::getUniqueValueFromDB("SELECT COUNT(*) FROM `card` WHERE `card_location` = 'table' AND `card_type` = 'kraken'") == 0)
+                || (Table::getUniqueValueFromDB("SELECT COUNT(*) FROM `card` WHERE `card_location` = 'table' AND `card_type` = 'davy_jones'") > 0);
+
             foreach ($cards_played as $card_played) {
                 game::$instance->db_card->moveCard($card_played, 'discard', 0);
             }
 
             game::$instance->notifyAllPlayers(
                 'krakenEffect',
-                clienttranslate('${log} destroys the trick'),
+                $no_kraken
+                    ? clienttranslate('No card can win the trick: it is discarded')
+                    : clienttranslate('${log} destroys the trick'),
                 array(
                     'player_name' => $winner_name,
                     'cards' => $cards,
@@ -1051,7 +1265,9 @@ class Pending
         }
 
         if (game::$instance->getGameStateValue("white_whale") == 1) {
-            if ($type_card_winner == 'white_whale') {
+            // Extension : le Spotted Stingray utilise la mécanique de la Baleine
+            $sea_log = (game::$instance->isExpansion() && (game::$instance->getGameStateValue("stingray") == 1)) ? 'stingray' : 'white_whale';
+            if (($type_card_winner == 'white_whale') || ($type_card_winner == 'stingray')) {
 
                 $cards = Table::getObjectListFromDB("SELECT `card_id` `id`, `card_type` type, `card_type_arg` type_arg, `card_location` location, `card_location_arg` location_arg FROM `card` WHERE `card_location` = 'table'");
 
@@ -1066,7 +1282,7 @@ class Pending
                     array(
                         'player_name' => $winner_name,
                         'cards' => $cards,
-                        'log' => game::$instance->getLogsSpecial('white_whale'),
+                        'log' => game::$instance->getLogsSpecial($sea_log),
 
 
                     )
@@ -1109,7 +1325,7 @@ class Pending
                         'winner_id' => $winner,
                         'winner_infos' => $winner_infos,
                         'player_name' => $winner_name,
-                        'log' => game::$instance->getLogsSpecial('white_whale'),
+                        'log' => game::$instance->getLogsSpecial($sea_log),
 
                     )
                 );
@@ -1131,6 +1347,11 @@ class Pending
         game::$instance->setGameStateValue("white_whale", 0);
         game::$instance->setGameStateValue("loot_nb_in_turn", 0);
         game::$instance->setGameStateValue("kraken_first_card", 0);
+        if (game::$instance->isExpansion()) {
+            game::$instance->setGameStateValue("stingray", 0);
+            game::$instance->setGameStateValue("walk_plank_done", 0);
+            game::$instance->setGameStateValue("volley_player", 0);
+        }
 
         if ($pirate_power == 0) {
 

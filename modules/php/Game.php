@@ -65,6 +65,11 @@ class Game extends Table
             "loot_mode" => 102,
             "pirate_powers_mode" => 103,
             "expansion_mode" => 104,
+            "first_mate_mode" => 105,       // extension : First Mate Con
+            "walk_plank_mode" => 106,       // extension : Walk the Plank
+            "stingray_mode" => 107,         // extension : Spotted Stingray
+            "last_volley_mode" => 108,      // extension : The Last Volley
+            "davy_jones_mode" => 109,       // extension : Davy Jones' Locker (+ tous les monstres marins)
 
             "first_player_round" => 10,
             "first_player_trick" => 11,
@@ -88,6 +93,11 @@ class Game extends Table
             "end_of_game" => 29,
             "kraken_first_card" => 30,
             "mary_card" => 31,              // extension : id de la carte imposée par Mary Thorne
+            "stingray" => 32,               // extension : 1 = le Spotted Stingray décide du pli (plus petite carte)
+            "walk_plank_done" => 33,        // extension : 1 = Walk the Plank déjà traité pour ce pli
+            "con_powers" => 34,             // extension : pouvoirs restants pour First Mate Con (bit n = pirate n)
+            "con_player" => 35,             // extension : joueur de First Mate Con qui choisit les pouvoirs
+            "volley_player" => 36,          // extension : joueur qui a joué une carte en plus avec The Last Volley dans ce pli
 
 
         ]);
@@ -163,6 +173,11 @@ class Game extends Table
         $this->setGameStateInitialValue("end_of_game", 0);
         $this->setGameStateInitialValue("kraken_first_card", 0);
         $this->setGameStateInitialValue("mary_card", 0);
+        $this->setGameStateInitialValue("stingray", 0);
+        $this->setGameStateInitialValue("walk_plank_done", 0);
+        $this->setGameStateInitialValue("con_powers", 0);
+        $this->setGameStateInitialValue("con_player", 0);
+        $this->setGameStateInitialValue("volley_player", 0);
 
         
 
@@ -208,11 +223,14 @@ class Game extends Table
         $cards[] = array("type" => 'mermaid', "type_arg" => 1, "nbr" => 1);
         $cards[] = array("type" => 'mermaid', "type_arg" => 2, "nbr" => 1);
 
-        if ($this->getGameStateValue("kraken_mode") == 2) {
+        // Extension : Davy Jones ajoute tous les monstres marins (Kraken, Baleine, Stingray)
+        $davy_jones = $this->isExpansionCard("davy_jones_mode");
+
+        if (($this->getGameStateValue("kraken_mode") == 2) || $davy_jones) {
             $cards[] = array("type" => 'kraken', "type_arg" => 0, "nbr" => 1);
         }
 
-        if ($this->getGameStateValue("white_whale_mode") == 2) {
+        if (($this->getGameStateValue("white_whale_mode") == 2) || $davy_jones) {
             $cards[] = array("type" => 'white_whale', "type_arg" => 0, "nbr" => 1);
         }
 
@@ -228,6 +246,23 @@ class Game extends Table
             }
             $cards[] = array("type" => 'wild', "type_arg" => 15, "nbr" => 1);     // Wild 15
             $cards[] = array("type" => 'pirate', "type_arg" => 6, "nbr" => 1);    // Mary Thorne
+
+            // Cartes additionnelles (une option par carte)
+            if ($this->isExpansionCard("first_mate_mode")) {
+                $cards[] = array("type" => 'first_mate', "type_arg" => 0, "nbr" => 1);    // First Mate Con
+            }
+            if ($this->isExpansionCard("walk_plank_mode")) {
+                $cards[] = array("type" => 'walk_plank', "type_arg" => 0, "nbr" => 1);    // Walk the Plank
+            }
+            if ($this->isExpansionCard("stingray_mode") || $davy_jones) {
+                $cards[] = array("type" => 'stingray', "type_arg" => 0, "nbr" => 1);      // Spotted Stingray
+            }
+            if ($this->isExpansionCard("last_volley_mode")) {
+                $cards[] = array("type" => 'last_volley', "type_arg" => 0, "nbr" => 1);   // The Last Volley
+            }
+            if ($davy_jones) {
+                $cards[] = array("type" => 'davy_jones', "type_arg" => 0, "nbr" => 1);    // Davy Jones' Locker
+            }
         }
 
         $this->db_card->createCards($cards, 'deck');
@@ -361,7 +396,6 @@ class Game extends Table
         $result['expansion_mode'] = $this->getGameStateValue('expansion_mode');
 
 
-
         // TODO: Gather all information about current game situation (visible by player $current_player_id).
 
         return $result;
@@ -411,6 +445,12 @@ class Game extends Table
         return $this->getGameStateValue("expansion_mode") == 2;
     }
 
+    // Extension : carte additionnelle active = extension ET option de la carte sur On
+    function isExpansionCard(string $option_label): bool
+    {
+        return $this->isExpansion() && $this->getGameStateValue($option_label) == 2;
+    }
+
     // Valeur réelle d'une carte de couleur (extension)
     function getCardValue(array $card): int
     {
@@ -436,6 +476,22 @@ class Game extends Table
         if ($type_arg_card == 107) {
             self::DbQuery("UPDATE `player` set `player_bonus_trick` = `player_bonus_trick` - 5 WHERE `player_id` = '{$winner}' ");
             $bonus[] = 90 + $colors[$type_card];
+        }
+    }
+
+    // Extension : First Mate Con capturé par le Skull King ou une sirène -> +30
+    function addFirstMateBonus($type_card, $type_card_winner, $winner, array &$bonus)
+    {
+        if (!$this->isExpansion() || ($type_card != 'first_mate')) {
+            return;
+        }
+        if ($type_card_winner == 'skull_king') {
+            self::DbQuery("UPDATE `player` set `player_bonus_trick` = `player_bonus_trick` + 30 WHERE `player_id` = '{$winner}' ");
+            $bonus[] = 8;
+        }
+        if ($type_card_winner == 'mermaid') {
+            self::DbQuery("UPDATE `player` set `player_bonus_trick` = `player_bonus_trick` + 30 WHERE `player_id` = '{$winner}' ");
+            $bonus[] = 9;
         }
     }
 
@@ -525,6 +581,7 @@ class Game extends Table
         $ordre_card_type = array();
         $first_pirate = 0;
         $first_mermaid = 0;
+        $first_mate = 0;
         $first_escape = 0;
         $skull_king = 0;
         $best_green = 0;
@@ -541,6 +598,9 @@ class Game extends Table
         $white_whale = 0;
         $player_white_whale = 0;
         $player_kraken = 0;
+        $stingray = 0;
+        $min_value = 999;
+        $lows_nb = array();
         $color_kraken = null;
         $bests_nb = array();
 
@@ -567,10 +627,26 @@ class Game extends Table
             $next = game::$instance->getPlayerAfter($next);
         }
 
+        // Extension : The Last Volley -> la carte en plus a été jouée en dernier
+        $volley_player = $this->isExpansion() ? $this->getGameStateValue("volley_player") : 0;
+        if ($volley_player != 0) {
+            $ordre_players = array_values(array_diff($ordre_players, [$volley_player]));
+            $ordre_players[] = intval($volley_player);
+        }
+
         
+
+        // Extension : Davy Jones' Locker sur la table -> tous les monstres marins sont détruits
+        $davy_jones = $this->isExpansion() && (self::getUniqueValueFromDB("SELECT COUNT(*) FROM `card` WHERE `card_location` = 'table' AND `card_type` = 'davy_jones'") > 0);
 
         foreach ($ordre_players as $player) {
             $type = self::getUniqueValueFromDB("SELECT `card_type` FROM `card` WHERE `card_location` = 'table' AND `card_location_arg` = '{$player}'");
+
+            // Extension : monstre détruit par Davy Jones -> aucun effet, ne gagne pas
+            if ($davy_jones && in_array($type, ['kraken', 'white_whale', 'stingray'])) {
+                $ordre_card_type[] = $type;
+                continue;
+            }
 
             if (($type == 'kraken') && ($white_whale == 0)) {
                 $kraken = 1;
@@ -600,6 +676,23 @@ class Game extends Table
                 game::$instance->setGameStateValue("kraken", 0);
             }
 
+            // Extension : le dernier monstre joué décide (un Kraken ou une Baleine après le Stingray l'annule)
+            if ((($type == 'kraken') || ($type == 'white_whale')) && ($stingray == 1)) {
+                $stingray = 0;
+                game::$instance->setGameStateValue("stingray", 0);
+            }
+
+            // Extension : Spotted Stingray = Baleine inversée (la plus petite carte gagne)
+            if ($type == 'stingray') {
+                $stingray = 1;
+                $white_whale = 1;
+                $kraken = 0;
+                $player_white_whale = $player;
+                game::$instance->setGameStateValue("stingray", 1);
+                game::$instance->setGameStateValue("white_whale", 1);
+                game::$instance->setGameStateValue("kraken", 0);
+            }
+
 
             if ($type == 'tigress') {
                 if (game::$instance->getGameStateValue("tigress_role") == 1) {
@@ -612,6 +705,10 @@ class Game extends Table
 
             elseif ($type == 'loot') {
                 $ordre_card_type[] = 'escape';
+            }
+
+            elseif ($type == 'last_volley') {
+                $ordre_card_type[] = 'escape';   // Extension : The Last Volley encore attachée = jouée comme dernière carte de la manche
             }
 
             elseif ($type == 'wild') {
@@ -627,7 +724,54 @@ class Game extends Table
         }
 
 
-                
+        // Extension : Walk the Plank a retiré le pirate d'entame -> la couleur d'entame devient la 1re carte de couleur jouée
+        $walk_plank = $this->isExpansion() && (self::getUniqueValueFromDB("SELECT COUNT(*) FROM `card` WHERE `card_location` = 'table' AND `card_type` = 'walk_plank'") > 0);
+        if ($walk_plank && ($requested_color_nb == 0)) {
+            foreach ($ordre_card_type as $t) {
+                if (in_array($t, $color)) {
+                    $requested_color_nb = array_search($t, $color) + 1;
+                    $requested_color_name = $t;
+                    break;
+                }
+            }
+        }
+
+        if ($davy_jones) {
+            // Couleur d'entame : un monstre joué après une carte de couleur l'avait effacée -> on la retrouve
+            if ($requested_color_nb == 0) {
+                foreach ($ordre_card_type as $t) {
+                    if (in_array($t, $color)) {
+                        $requested_color_nb = array_search($t, $color) + 1;
+                        $requested_color_name = $t;
+                        break;
+                    }
+                }
+            }
+
+            // +20 par monstre marin détruit, pour le joueur de Davy Jones (compté seulement si son enchère est réussie)
+            $nb_monsters = count(array_intersect($ordre_card_type, ['kraken', 'white_whale', 'stingray']));
+            if ($nb_monsters > 0) {
+                $davy_player = self::getUniqueValueFromDB("SELECT `card_location_arg` FROM `card` WHERE `card_location` = 'table' AND `card_type` = 'davy_jones'");
+                $points = 20 * $nb_monsters;
+                self::DbQuery("UPDATE `player` set `player_bonus_trick` = `player_bonus_trick` + {$points} WHERE `player_id` = '{$davy_player}'");
+                $davy_name = self::getUniqueValueFromDB("SELECT `player_name` FROM `player` WHERE `player_id` = '{$davy_player}'");
+                // Une ligne par monstre détruit, comme les autres bonus du jeu
+                foreach ($ordre_card_type as $t) {
+                    if (in_array($t, ['kraken', 'white_whale', 'stingray'])) {
+                        game::$instance->notifyAllPlayers(
+                            'message',
+                            clienttranslate('${player_name} destroys ${log1} with ${log} <b>(+20 Bonus)</b>'),
+                            array(
+                                'player_name' => $davy_name,
+                                'log1' => $this->getLogsSpecial($t),
+                                'log' => $this->getLogsSpecial('davy_jones'),
+                            )
+                        );
+                    }
+                }
+            }
+        }
+
         $index = array_search('pirate', $ordre_card_type);
         if ($index !== false) {
             $first_pirate = $ordre_players[$index];
@@ -641,6 +785,12 @@ class Game extends Table
         $index = array_search('skull_king', $ordre_card_type);
         if ($index !== false) {
             $skull_king = $ordre_players[$index];
+        }
+
+        // Extension : First Mate Con
+        $index = array_search('first_mate', $ordre_card_type);
+        if ($index !== false) {
+            $first_mate = $ordre_players[$index];
         }
 
         $index = array_search('escape', $ordre_card_type);
@@ -681,6 +831,16 @@ class Game extends Table
                 } elseif ($value == $max_value) {
                     $bests_nb[] = $player;
                 }
+                // Pour le Stingray : tous les joueurs ayant la plus petite valeur, toutes couleurs confondues
+                if ($value < $min_value) {
+                    $min_value = $value;
+                    $lows_nb = [$player];
+                } elseif ($value == $min_value) {
+                    $lows_nb[] = $player;
+                }
+            }
+            if ($stingray == 1) {
+                $bests_nb = $lows_nb;   // le Stingray réutilise le calcul de la Baleine avec la plus petite carte
             }
             $best_green = $best_player['green'];
             $best_purple = $best_player['purple'];
@@ -731,6 +891,10 @@ class Game extends Table
                 $winner = $skull_king;
             } elseif (($skull_king != 0) && ($first_mermaid != 0)) {
                 $winner = $first_mermaid;
+            } elseif (($first_mate != 0) && ($first_mermaid != 0)) {
+                $winner = $first_mermaid;      // Extension : la sirène bat Con (même avec des pirates)
+            } elseif ($first_mate != 0) {
+                $winner = $first_mate;         // Extension : Con bat les pirates et les couleurs
             } elseif ($first_pirate != 0) {
                 $winner = $first_pirate;
             } elseif ($first_mermaid != 0) {
@@ -778,9 +942,16 @@ class Game extends Table
                 }
             }
 
-        
+            // Extension : pli sans aucune carte gagnante (ex. Walk the Plank, Last Volley, Davy Jones seuls)
+            // -> défaussé comme avec le Kraken ; celui qui a ouvert le pli ouvre le suivant
+            if ($this->isExpansion() && ($winner == 0) && ($kraken == 0)) {
+                $winner = intval($first_player_trick);
+                $kraken = 1;
+                game::$instance->setGameStateValue("kraken", 1);
+            }
+
             if ($kraken == 0) {
-                 
+
                 game::$instance->DbQuery("UPDATE `player` set `player_tricks` = `player_tricks` +1 WHERE `player_id` = '{$winner}' ");
 
                 //LOOT
@@ -1438,6 +1609,13 @@ class Game extends Table
             if ($card_type == 'loot') {
                 return "<div class='icon_log' title='' style='background-position-x: -600%; background-position-y: -400%;'></div>";
             }
+
+            // Extension : cartes additionnelles (5e ligne, colonnes 8 à 12)
+            $extra_cards = ['first_mate' => 7, 'walk_plank' => 8, 'stingray' => 9, 'last_volley' => 10, 'davy_jones' => 11];
+            if (isset($extra_cards[$card_type])) {
+                $x = $extra_cards[$card_type] * -100;
+                return "<div class='icon_log' title='' style='background-position-x: {$x}%; background-position-y: -400%;'></div>";
+            }
         }
 
         return ''; // carte sans icône (ex : Wild avant l'étape 5) : évite de casser le message du journal
@@ -1451,6 +1629,14 @@ class Game extends Table
 
         if ($type == 'white_whale') {
             return "<div class='icon_log' title='' style='background-position-x: -500%; background-position-y: -400%;'></div>";
+        }
+
+        if ($type == 'stingray') {
+            return "<div class='icon_log' title='' style='background-position-x: -900%; background-position-y: -400%;'></div>";
+        }
+
+        if ($type == 'davy_jones') {
+            return "<div class='icon_log' title='' style='background-position-x: -1100%; background-position-y: -400%;'></div>";
         }
     }
 
@@ -1557,6 +1743,22 @@ class Game extends Table
                             'log1' => $log1,
                             'log' => $log,
 
+                        )
+                    );
+                }
+
+                if (($info == 8) || ($info == 9)) { // Extension : First Mate Con capturé
+                    $log = ($info == 8)
+                        ? "<div class='icon_log' title='' style='background-position-x: -300%; background-position-y: -400%;'></div>"   //skull
+                        : "<div class='icon_log' title='' style='background-position-x: -200%; background-position-y: -400%;'></div>";  //sirene
+                    $log1 = "<div class='icon_log' title='' style='background-position-x: -700%; background-position-y: -400%;'></div>"; //Con
+                    game::$instance->notifyAllPlayers(
+                        'message',
+                        clienttranslate('${player_name} captures ${log1} with ${log} <b>(+30 Bonus)</b>'),
+                        array(
+                            'player_name' => $player_name,
+                            'log1' => $log1,
+                            'log' => $log,
                         )
                     );
                 }
@@ -1962,6 +2164,18 @@ class Game extends Table
             if ($pending == null) {
                 $this->gamestate->nextState('end');
             } else {
+                // Extension : First Mate Con -> avant le pli suivant, son joueur choisit un pouvoir capturé
+                if ($this->isExpansion() && ($this->getGameStateValue("con_powers") != 0) && ($pending['function'] == 'PlayCard')) {
+                    $con_player = $this->getGameStateValue("con_player");
+                    $zombie = self::getUniqueValueFromDB("SELECT `player_zombie` FROM `player` WHERE `player_id` = '{$con_player}'");
+                    if ($zombie == 1) {
+                        $this->setGameStateValue("con_powers", 0);     // joueur zombie : pas de pouvoir
+                    } else {
+                        $this->addPending($con_player, "ConPowers");
+                        $pending = self::getObjectFromDB("SELECT * FROM `pending` ORDER BY `id` DESC LIMIT 1");
+                    }
+                }
+
                 $args = $this->callPending($pending, false);
 
                 ////////////// attention changement car si on donne la main a un autre joueur sans arg l'id de l active player ne change pas 
@@ -2015,6 +2229,10 @@ class Game extends Table
         if ($this->isExpansion()) {
             self::DbQuery("UPDATE `card` SET `card_choice` = 0");
             $this->setGameStateValue("mary_card", 0);
+            $this->setGameStateValue("stingray", 0);
+            $this->setGameStateValue("walk_plank_done", 0);
+            $this->setGameStateValue("con_powers", 0);
+            $this->setGameStateValue("volley_player", 0);
         }
 
         foreach ($players as $player) {

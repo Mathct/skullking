@@ -1287,7 +1287,8 @@ trait PiratesTrait  // ATTENTION
     {
         $ret = $this->argPower7($parg1, $parg2);
 
-        $players = Table::getObjectListFromDB("SELECT `player_id` FROM `player`", true);
+        // seuls les joueurs qui ont encore des cartes (The Last Volley peut vider une main avant le dernier pli)
+        $players = Table::getObjectListFromDB("SELECT DISTINCT `card_location_arg` FROM `card` WHERE `card_location` = 'hand'", true);
         foreach ($players as $player) {
             $ret["selectable"][] = 'rosie_' . $player;
         }
@@ -1362,8 +1363,8 @@ trait PiratesTrait  // ATTENTION
             )
         );
 
-        // NOUVEL ORDRE PENDING (le gagnant du pli commence)
-        $nextplayer = $this->player_id;
+        // NOUVEL ORDRE PENDING (le premier joueur actuel commence : le gagnant du pli, ou le choix de Rosie via Con)
+        $nextplayer = game::$instance->getGameStateValue("first_player_trick");
         Table::DbQuery("DELETE FROM `pending`;");
         $count_players = count(Table::getObjectListFromDB("SELECT `player_id` `id` FROM `player`", true));
         for ($i = 1; $i <= $count_players; $i++) {
@@ -1384,5 +1385,55 @@ trait PiratesTrait  // ATTENTION
                 'type' => 'newRound'
             ]
         ]);
+    }
+
+    //////////////////////// FIRST MATE CON (extension) ///////////////////////////////
+
+    public function argConPowers($parg1, $parg2)
+    {
+        $ret = array();
+        $ret["selectable"] = array();
+        $ret["selected"] = array();
+        $ret['buttons'] = array();
+        $ret['title'] = clienttranslate('${actplayer} may use the power of a captured Pirate thanks to First Mate Con');
+        $ret['titleyou'] = clienttranslate('First Mate Con: ${you} may use the power of a captured Pirate');
+
+        $mask = game::$instance->getGameStateValue("con_powers");
+        $ret['con_pirates'] = array();
+        for ($n = 1; $n <= 6; $n++) {
+            if ($mask & (1 << $n)) {
+                $ret['con_pirates'][] = $n;
+                $ret["selectable"][] = 'con_' . $n;
+            }
+        }
+        $ret['buttons'][] = 'pass';
+        return $ret;
+    }
+
+    public function ConPowers($parg1, $parg2, $varg1, $varg2)
+    {
+        if ($varg1 == 'pass') {
+            game::$instance->setGameStateValue("con_powers", 0);
+            return;
+        }
+        $n = intval(substr($varg1, 4));
+        $mask = game::$instance->getGameStateValue("con_powers") & ~(1 << $n);
+        game::$instance->setGameStateValue("con_powers", $mask);
+
+        game::$instance->notifyAllPlayers(
+            'message',
+            clienttranslate('${player_name} uses the power of ${name} thanks to First Mate Con'),
+            array(
+                'player_name' => $this->player_name,
+                'name' => [
+                    'log' => '<b style="color: #FF0000;">${pirate_name}</b>',
+                    'args' => ['pirate_name' => game::$instance->_PIRATE_CARDS[$n]['name'], 'i18n' => ['pirate_name']]
+                ],
+            )
+        );
+
+        // Le pouvoir relance le pli suivant depuis le premier joueur actuel (Rosie a pu le changer)
+        $power = ($n == 6) ? "Power7" : "Power" . $n;
+        game::$instance->addPending($this->player_id, $power, game::$instance->getGameStateValue("first_player_trick"));
     }
 }

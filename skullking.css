@@ -168,7 +168,7 @@ html[data-theme="dark"] .tooltip_info {
     width: var(--card-width);
     height: var(--card-height);
     background-image: url('img/SK_cards.jpg');
-    background-size: 1400% 600%;
+    background-size: 1400% 700%;
     transform: translatez(5px);
     box-shadow: 1px 2px 1px 1px rgba(0, 0, 0, 0.44);
     border-radius: 5%;
@@ -613,7 +613,7 @@ html[data-theme="dark"] .trick_compteur {
 .stockitem {
 /* useful pour resizing sprites */
     background-image: url('img/SK_cards.jpg');
-    background-size: 1400% 600%;
+    background-size: 1400% 700%;
     transform: translatez(5px);
     box-shadow: 1px 2px 1px 1px rgba(0, 0, 0, 0.44);
     border-radius: 5%;

@@ -104,5 +104,55 @@
             }
         },
         "default": 1
+    },
+
+    "105": {
+        "name": "First Mate Con",
+        "values": {
+            "1": { "name": "Off", "tmdisplay": "", "description": "Playing without First Mate Con card" },
+            "2": { "name": "On", "tmdisplay": "First Mate Con", "description": "Playing with First Mate Con card", "nobeginner": true }
+        },
+        "default": 1,
+        "displaycondition": [ { "type": "otheroption", "id": 104, "value": [2] } ]
+    },
+
+    "106": {
+        "name": "Walk the Plank",
+        "values": {
+            "1": { "name": "Off", "tmdisplay": "", "description": "Playing without Walk the Plank card" },
+            "2": { "name": "On", "tmdisplay": "Walk the Plank", "description": "Playing with Walk the Plank card", "nobeginner": true }
+        },
+        "default": 1,
+        "displaycondition": [ { "type": "otheroption", "id": 104, "value": [2] } ]
+    },
+
+    "107": {
+        "name": "Spotted Stingray",
+        "values": {
+            "1": { "name": "Off", "tmdisplay": "", "description": "Playing without Spotted Stingray card" },
+            "2": { "name": "On", "tmdisplay": "Spotted Stingray", "description": "Playing with Spotted Stingray card", "nobeginner": true }
+        },
+        "default": 1,
+        "displaycondition": [ { "type": "otheroption", "id": 104, "value": [2] } ]
+    },
+
+    "108": {
+        "name": "The Last Volley",
+        "values": {
+            "1": { "name": "Off", "tmdisplay": "", "description": "Playing without The Last Volley card" },
+            "2": { "name": "On", "tmdisplay": "The Last Volley", "description": "Playing with The Last Volley card", "nobeginner": true }
+        },
+        "default": 1,
+        "displaycondition": [ { "type": "otheroption", "id": 104, "value": [2] } ]
+    },
+
+    "109": {
+        "name": "Davy Jones' Locker + all Sea Monsters",
+        "values": {
+            "1": { "name": "Off", "tmdisplay": "", "description": "Playing without Davy Jones' Locker card" },
+            "2": { "name": "On", "tmdisplay": "Davy Jones' Locker + Sea Monsters", "description": "Playing with Davy Jones' Locker card, the Kraken, the White Whale and the Spotted Stingray", "nobeginner": true }
+        },
+        "default": 1,
+        "displaycondition": [ { "type": "otheroption", "id": 104, "value": [2] } ]
     }
 }

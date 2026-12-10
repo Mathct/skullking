@@ -112,6 +112,11 @@ define(["dojo", "dojo/_base/declare", "ebg/core/gamegui", "ebg/counter", "ebg/st
           this.possibles = [];
 
           if (this.isCurrentPlayerActive()) {
+            // Extension : First Mate Con -> affiche les cartes des pirates capturés (avant les classes selectable)
+            if (this.args.con_pirates) {
+              this.setupConChoice(this.args.con_pirates);
+            }
+
             this.args.selectable.forEach((sid) => {
               dojo.addClass(sid, "selectable");
               this.possibles.push(sid);
@@ -226,6 +231,11 @@ define(["dojo", "dojo/_base/declare", "ebg/core/gamegui", "ebg/counter", "ebg/st
       switch (stateName) {
         case "playerTurn":
           this.removeConnections();
+          // Extension : First Mate Con -> on cache l'écran de choix et on réaffiche la table
+          if (!dojo.hasClass("con_container", "hidden")) {
+            dojo.addClass("con_container", "hidden");
+            dojo.removeClass("table_cards_container", "hidden");
+          }
           break;
 
         case "playerTurnMultiBid":
@@ -607,6 +617,7 @@ define(["dojo", "dojo/_base/declare", "ebg/core/gamegui", "ebg/counter", "ebg/st
                     <div id="tigress_escape" class="card card_escape"></div>
                 </div>
                 <div id="rosie_container" class="bids-container"></div>
+                <div id="con_container" class="bids-container hidden"></div>
     
                 <div id="hand_container" class="cards-container">
                     <div class="titre" id="my_cards_title">${_("My cards")}</div>
@@ -745,6 +756,22 @@ define(["dojo", "dojo/_base/declare", "ebg/core/gamegui", "ebg/counter", "ebg/st
       compteur.innerText = player.tricks;
     },
 
+    setupConChoice: function (pirates) {
+      // Extension : First Mate Con -> une carte cliquable par pirate capturé, info-bulle = pouvoir
+      const container = document.getElementById("con_container");
+      container.innerHTML = "";
+      pirates.forEach((n) => {
+        const type_id = n == 6 ? 84 : 56 + parseInt(n); // emplacement de la carte dans le sprite
+        const x = "-" + ((type_id - 1) % 14) + "00%";
+        const y = "-" + Math.floor((type_id - 1) / 14) + "00%";
+        container.insertAdjacentHTML("beforeend", `<div id="con_${n}" class="card" style="background-position:${x} ${y};"></div>`);
+        const pirate = this.gamedatas.pirate_cards[n];
+        this.addTooltipHtml("con_" + n, `<b>${_(pirate.name)}</b><br>${_(pirate.ability)}`);
+      });
+      dojo.removeClass("con_container", "hidden");
+      dojo.addClass("table_cards_container", "hidden");
+    },
+
     setupRosie: function () {
       const container = document.getElementById("rosie_container");
 
@@ -828,7 +855,7 @@ define(["dojo", "dojo/_base/declare", "ebg/core/gamegui", "ebg/counter", "ebg/st
       this.handStock = this.createStockForCards(this, $("my_cards"));
       this.handStock.setSelectionMode(0);
       this.handStock.setOverlap(60, 0);
-      for (var card_id = 1; card_id <= 84; card_id++) {
+      for (var card_id = 1; card_id <= 89; card_id++) {
         this.handStock.addItemType(card_id, this.getCardWeight(card_id), g_gamethemeurl + "img/SK_cards.jpg", card_id - 1);
       }
       //this.hand.onChangeSelection = this.onActionPlayCard.bind(this);
@@ -837,7 +864,7 @@ define(["dojo", "dojo/_base/declare", "ebg/core/gamegui", "ebg/counter", "ebg/st
 
       // Stock pour la table : pas de weight pour la table pour ne pas classer les cartes selon leur type.
       this.tableStock = this.createStockForCards(this, $("table_cards"));
-      for (var card_id = 1; card_id <= 84; card_id++) {
+      for (var card_id = 1; card_id <= 89; card_id++) {
         this.tableStock.addItemType(card_id, 0, g_gamethemeurl + "img/SK_cards.jpg", card_id - 1);
       }
       this.tableStock.setSelectionMode(0);
@@ -852,7 +879,7 @@ define(["dojo", "dojo/_base/declare", "ebg/core/gamegui", "ebg/counter", "ebg/st
       this.deckStock.autowidth = true;
       this.deckStock.use_vertical_overlap_as_offset = false; // OK
 
-      for (var card_id = 1; card_id <= 84; card_id++) {
+      for (var card_id = 1; card_id <= 89; card_id++) {
         this.deckStock.addItemType(card_id, this.getCardWeight(card_id), g_gamethemeurl + "img/SK_cards.jpg", card_id - 1);
       }
 
@@ -926,6 +953,10 @@ define(["dojo", "dojo/_base/declare", "ebg/core/gamegui", "ebg/counter", "ebg/st
     getStockCardType: function (card) {
       //console.log(card);
       let card_id;
+
+      // Extension : cartes additionnelles (emplacements 85 à 89)
+      const extra_cards = { first_mate: 85, walk_plank: 86, stingray: 87, last_volley: 88, davy_jones: 89 };
+      if (extra_cards[card.type]) return extra_cards[card.type];
 
       // Extension : 7 (-5), 8 (+5), 0/14, Wild, Mary Thorne (emplacements 71 à 84)
       const exp_colors = ["green", "purple", "yellow", "black"];
@@ -1052,6 +1083,12 @@ define(["dojo", "dojo/_base/declare", "ebg/core/gamegui", "ebg/counter", "ebg/st
         card_name = this.special_cards["pirate"].name;
         card_desc = this.special_cards["pirate"].desc_1;
         card_desc_2 = this.special_cards["pirate"].desc_2;
+      } else if (card_type_id >= 85 && card_type_id <= 89) {
+        const extra_types = ["first_mate", "walk_plank", "stingray", "last_volley", "davy_jones"];
+        const extra_type = extra_types[card_type_id - 85];
+        card_name = this.special_cards[extra_type].name;
+        card_desc = this.special_cards[extra_type].desc_1;
+        card_desc_2 = this.special_cards[extra_type].desc_2;
       }
       // Ajout du nom de la carte
       html += `<span class='tooltip_title'>${_(card_name)}</span>`;
@@ -1074,6 +1111,9 @@ define(["dojo", "dojo/_base/declare", "ebg/core/gamegui", "ebg/counter", "ebg/st
       
       if (card_type_id >= 66 && card_type_id != 84) {
         html += `<br><span class='tooltip_desc'>${_(card_desc)}</span>`;
+        if (card_desc_2) {
+          html += `<br><span class='tooltip_desc'>${_(card_desc_2)}</span>`;
+        }
         html += "</div></div>"; // Fermeture des div
         this.addCustomTooltip(card_id, html);
       }
@@ -1437,6 +1477,11 @@ define(["dojo", "dojo/_base/declare", "ebg/core/gamegui", "ebg/counter", "ebg/st
 
     notif_lootEffect: async function (args) {
       // relie deux joueurs avec un icone loot
+    },
+
+    notif_plankRemove: async function (args) {
+      // Walk the Plank : le pirate retiré quitte la table
+      this.tableStock.removeFromStockById(args.card_id);
     },
 
     notif_rosieEffect: async function (args) {
