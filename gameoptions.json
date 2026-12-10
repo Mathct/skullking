@@ -87,7 +87,7 @@
 
    
     "104": {
-        "name": "Expansion",
+        "name": "Game",
         "level": "major",
         "values": {
             "1": {
@@ -96,9 +96,9 @@
                 "description": "Playing with base game"
             },
             "2": {
-                "name": "Expansion Pack",
-                "tmdisplay": "Expansion Pack",
-                "description": "Playing with the expansion cards",
+                "name": "Base game + Expansion",
+                "tmdisplay": "Expansion",
+                "description": "Playing with base game + expansion",
                 "nobeginner": true,
                 "alpha": true
             }
