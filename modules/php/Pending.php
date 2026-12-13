@@ -657,6 +657,11 @@ class Pending
 
         $ret["selected"][] = $parg1;
 
+        // couleur de la carte 0/14 (pour l'icône des boutons)
+        $explode = explode('_', $parg1);
+        $card_id = intval(end($explode));
+        $ret['zf_color'] = game::$instance->getUniqueValueFromDB("SELECT `card_type` FROM `card` WHERE `card_id` = {$card_id}");
+
         $ret['buttons'][] = 'zf_0';
         $ret['buttons'][] = 'zf_14';
         $ret['buttons'][] = 'cancel';

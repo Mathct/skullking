@@ -299,19 +299,27 @@ define(["dojo", "dojo/_base/declare", "ebg/core/gamegui", "ebg/counter", "ebg/st
                 this.addActionButton("tigress_escape", `<div class="escape_bt"`, "onOpButton", null, null, "none");
               }
               if (args.buttons[nb] == "zf_0") {
-                this.addActionButton("zf_0", "0", "onOpButton", null, null, "blue");
+                if (args.zf_color) {
+                  this.addActionButton("zf_0", `<div class="zf_bt zf_0_${args.zf_color}" title="0"></div>`, "onOpButton", null, null, "none");
+                } else {
+                  this.addActionButton("zf_0", "0", "onOpButton", null, null, "blue");
+                }
               }
               if (args.buttons[nb] == "zf_14") {
-                this.addActionButton("zf_14", "14", "onOpButton", null, null, "blue");
+                if (args.zf_color) {
+                  this.addActionButton("zf_14", `<div class="zf_bt zf_14_${args.zf_color}" title="14"></div>`, "onOpButton", null, null, "none");
+                } else {
+                  this.addActionButton("zf_14", "14", "onOpButton", null, null, "blue");
+                }
               }
               if (args.buttons[nb] == "wild_green") {
-                this.addActionButton("wild_green", _("Green"), "onOpButton", null, null, "blue");
+                this.addActionButton("wild_green", `<div class="wild_green_bt" title="${_("Green")}"></div>`, "onOpButton", null, null, "none");
               }
               if (args.buttons[nb] == "wild_purple") {
-                this.addActionButton("wild_purple", _("Purple"), "onOpButton", null, null, "blue");
+                this.addActionButton("wild_purple", `<div class="wild_purple_bt" title="${_("Purple")}"></div>`, "onOpButton", null, null, "none");
               }
               if (args.buttons[nb] == "wild_yellow") {
-                this.addActionButton("wild_yellow", _("Yellow"), "onOpButton", null, null, "blue");
+                this.addActionButton("wild_yellow", `<div class="wild_yellow_bt" title="${_("Yellow")}"></div>`, "onOpButton", null, null, "none");
               }
               if (args.buttons[nb] == "validatemulti") {
                 this.addActionButton("validatemulti", _("Validate selection"), "onOpValidate_Multi_Bendt", null, null, "blue");

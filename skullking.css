@@ -967,6 +967,49 @@ html[data-theme="dark"] .trick_compteur {
    -webkit-filter: drop-shadow(1px 1px 2px rgba(0, 0, 0, 0.7));
 }
 
+/* WILD */
+
+.wild_green_bt, .wild_purple_bt, .wild_yellow_bt {
+    width: 30px;
+    height: 30px;
+    display:inline-block;
+    vertical-align: middle;
+    background-image: url("img/SK_log.png");
+    background-size: 1400% 700%;
+    background-position-y: -500%;
+    margin-left: 3px;
+    margin-right: 3px;
+    filter: drop-shadow(1px 1px 2px rgba(0, 0, 0, 0.7));
+   -webkit-filter: drop-shadow(1px 1px 2px rgba(0, 0, 0, 0.7));
+}
+.wild_green_bt  { background-position-x: -800%; }   /* 15 vert   */
+.wild_purple_bt { background-position-x: -900%; }   /* 15 violet */
+.wild_yellow_bt { background-position-x: -1000%; }  /* 15 jaune  */
+
+/* 0 / 14 */
+
+.zf_bt {
+    width: 30px;
+    height: 30px;
+    display:inline-block;
+    vertical-align: middle;
+    background-image: url("img/SK_log.png");
+    background-size: 1400% 700%;
+    background-position-y: -500%;
+    margin-left: 3px;
+    margin-right: 3px;
+    filter: drop-shadow(1px 1px 2px rgba(0, 0, 0, 0.7));
+   -webkit-filter: drop-shadow(1px 1px 2px rgba(0, 0, 0, 0.7));
+}
+.zf_0_green   { background-position-x: 0%; }
+.zf_0_purple  { background-position-x: -100%; }
+.zf_0_yellow  { background-position-x: -200%; }
+.zf_0_black   { background-position-x: -300%; }
+.zf_14_green  { background-position-x: -400%; }
+.zf_14_purple { background-position-x: -500%; }
+.zf_14_yellow { background-position-x: -600%; }
+.zf_14_black  { background-position-x: -700%; }
+
 .pirate_icon {
     width: 50px;
     height: 50px;
