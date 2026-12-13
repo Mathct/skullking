@@ -125,7 +125,7 @@ class Pending
                 if (($player_turn == 0) && ($all_cards == null)) {
                     game::$instance->DbQuery("UPDATE `player` set `player_turn` = 1 WHERE `player_id` = '{$this->player_id}'");
                     game::$instance->addPendingFirst($this->player_id, "PlayCard");
-                    game::$instance->notifyAllPlayers('message', clienttranslate('${player_name} skips the last trick (${log})'), array(
+                    game::$instance->notifyAllPlayers('message', clienttranslate('${player_name} skips the last trick because of ${log}'), array(
                         'player_name' => $this->player_name,
                         'log' => game::$instance->getLogsType(Table::getUniqueValueFromDB("SELECT `card_id` FROM `card` WHERE `card_type` = 'last_volley'")),
                     ));
