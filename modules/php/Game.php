@@ -2131,6 +2131,25 @@ class Game extends Table
     }
 
 
+    // Log « New Trick » ; reporté tant que First Mate Con a des pouvoirs à choisir (affiché après ses pouvoirs)
+    public function notifyNewTrick()
+    {
+        if ($this->isExpansion() && ($this->getGameStateValue("con_powers") != 0)) {
+            return;
+        }
+        $this->notifyAllPlayers('message', clienttranslate('${message}'), [
+            'message' => [
+                'log' => '<div class="notif_newTurn">${turn}</div>',
+                'args' => [
+                    'turn' => clienttranslate('New Trick'),
+                    'i18n' => ['turn']
+                ],
+                'type' => 'newRound'
+            ]
+        ]);
+    }
+
+
     public function stPending()
     {
         if (game::$instance->getGameStateValue("end_of_round") != 1) {
@@ -2144,6 +2163,7 @@ class Game extends Table
                     $zombie = self::getUniqueValueFromDB("SELECT `player_zombie` FROM `player` WHERE `player_id` = '{$con_player}'");
                     if ($zombie == 1) {
                         $this->setGameStateValue("con_powers", 0);     // joueur zombie : pas de pouvoir
+                        $this->notifyNewTrick();
                     } else {
                         $this->addPending($con_player, "ConPowers");
                         $pending = self::getObjectFromDB("SELECT * FROM `pending` ORDER BY `id` DESC LIMIT 1");

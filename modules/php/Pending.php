@@ -1099,16 +1099,7 @@ class Pending
                 $nextplayer = game::$instance->getPlayerAfter($nextplayer);
             }
 
-            game::$instance->notifyAllPlayers('message', clienttranslate('${message}'), [
-            'message' => [
-                'log' => '<div class="notif_newTurn">${turn}</div>',
-                'args' => [
-                    'turn' => clienttranslate('New Trick'),
-                    'i18n' => ['turn']
-                ],
-                'type' => 'newRound'
-            ]
-            ]);
+            game::$instance->notifyNewTrick();
             
         }
 

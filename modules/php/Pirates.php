@@ -107,16 +107,7 @@ trait PiratesTrait  // ATTENTION
                 array()
             );
 
-            game::$instance->notifyAllPlayers('message', clienttranslate('${message}'), [
-            'message' => [
-                'log' => '<div class="notif_newTurn">${turn}</div>',
-                'args' => [
-                    'turn' => clienttranslate('New Trick'),
-                    'i18n' => ['turn']
-                ],
-                'type' => 'newRound'
-            ]
-            ]);
+            game::$instance->notifyNewTrick();
 
         }
 
@@ -198,16 +189,7 @@ trait PiratesTrait  // ATTENTION
                 array()
             );
 
-            game::$instance->notifyAllPlayers('message', clienttranslate('${message}'), [
-            'message' => [
-                'log' => '<div class="notif_newTurn">${turn}</div>',
-                'args' => [
-                    'turn' => clienttranslate('New Trick'),
-                    'i18n' => ['turn']
-                ],
-                'type' => 'newRound'
-            ]
-            ]);
+            game::$instance->notifyNewTrick();
 
         }
     }
@@ -305,16 +287,7 @@ trait PiratesTrait  // ATTENTION
                 $nextplayer = game::$instance->getPlayerAfter($nextplayer);
             }
 
-            game::$instance->notifyAllPlayers('message', clienttranslate('${message}'), [
-            'message' => [
-                'log' => '<div class="notif_newTurn">${turn}</div>',
-                'args' => [
-                    'turn' => clienttranslate('New Trick'),
-                    'i18n' => ['turn']
-                ],
-                'type' => 'newRound'
-            ]
-            ]);
+            game::$instance->notifyNewTrick();
 
         }
 
@@ -384,16 +357,7 @@ trait PiratesTrait  // ATTENTION
                 $nextplayer = game::$instance->getPlayerAfter($nextplayer);
             }
 
-            game::$instance->notifyAllPlayers('message', clienttranslate('${message}'), [
-            'message' => [
-                'log' => '<div class="notif_newTurn">${turn}</div>',
-                'args' => [
-                    'turn' => clienttranslate('New Trick'),
-                    'i18n' => ['turn']
-                ],
-                'type' => 'newRound'
-            ]
-            ]);
+            game::$instance->notifyNewTrick();
         }
     }
 
@@ -469,16 +433,7 @@ trait PiratesTrait  // ATTENTION
                 $nextplayer = game::$instance->getPlayerAfter($nextplayer);
             }
 
-            game::$instance->notifyAllPlayers('message', clienttranslate('${message}'), [
-            'message' => [
-                'log' => '<div class="notif_newTurn">${turn}</div>',
-                'args' => [
-                    'turn' => clienttranslate('New Trick'),
-                    'i18n' => ['turn']
-                ],
-                'type' => 'newRound'
-            ]
-            ]);
+            game::$instance->notifyNewTrick();
 
         }
 
@@ -538,16 +493,7 @@ trait PiratesTrait  // ATTENTION
                 $nextplayer = game::$instance->getPlayerAfter($nextplayer);
             }
 
-            game::$instance->notifyAllPlayers('message', clienttranslate('${message}'), [
-            'message' => [
-                'log' => '<div class="notif_newTurn">${turn}</div>',
-                'args' => [
-                    'turn' => clienttranslate('New Trick'),
-                    'i18n' => ['turn']
-                ],
-                'type' => 'newRound'
-            ]
-            ]);
+            game::$instance->notifyNewTrick();
 
         }
     }
@@ -619,16 +565,7 @@ trait PiratesTrait  // ATTENTION
                 $nextplayer = game::$instance->getPlayerAfter($nextplayer);
             }
 
-            game::$instance->notifyAllPlayers('message', clienttranslate('${message}'), [
-            'message' => [
-                'log' => '<div class="notif_newTurn">${turn}</div>',
-                'args' => [
-                    'turn' => clienttranslate('New Trick'),
-                    'i18n' => ['turn']
-                ],
-                'type' => 'newRound'
-            ]
-            ]);
+            game::$instance->notifyNewTrick();
 
         }
         if ($this->player_pref_confirm == 2) {
@@ -680,16 +617,7 @@ trait PiratesTrait  // ATTENTION
                 $nextplayer = game::$instance->getPlayerAfter($nextplayer);
             }
 
-            game::$instance->notifyAllPlayers('message', clienttranslate('${message}'), [
-            'message' => [
-                'log' => '<div class="notif_newTurn">${turn}</div>',
-                'args' => [
-                    'turn' => clienttranslate('New Trick'),
-                    'i18n' => ['turn']
-                ],
-                'type' => 'newRound'
-            ]
-            ]);
+            game::$instance->notifyNewTrick();
 
         }
     }
@@ -818,16 +746,7 @@ trait PiratesTrait  // ATTENTION
                 $nextplayer = game::$instance->getPlayerAfter($nextplayer);
             }
 
-            game::$instance->notifyAllPlayers('message', clienttranslate('${message}'), [
-            'message' => [
-                'log' => '<div class="notif_newTurn">${turn}</div>',
-                'args' => [
-                    'turn' => clienttranslate('New Trick'),
-                    'i18n' => ['turn']
-                ],
-                'type' => 'newRound'
-            ]
-            ]);
+            game::$instance->notifyNewTrick();
 
         }
 
@@ -907,16 +826,7 @@ trait PiratesTrait  // ATTENTION
                 $nextplayer = game::$instance->getPlayerAfter($nextplayer);
             }
 
-            game::$instance->notifyAllPlayers('message', clienttranslate('${message}'), [
-            'message' => [
-                'log' => '<div class="notif_newTurn">${turn}</div>',
-                'args' => [
-                    'turn' => clienttranslate('New Trick'),
-                    'i18n' => ['turn']
-                ],
-                'type' => 'newRound'
-            ]
-            ]);
+            game::$instance->notifyNewTrick();
 
         }
     }
@@ -1375,16 +1285,7 @@ trait PiratesTrait  // ATTENTION
         game::$instance->setGameStateValue("rosie_container", 0);
         game::$instance->notifyPlayer($this->player_id, 'rosieEffectDone', '', array());
 
-        game::$instance->notifyAllPlayers('message', clienttranslate('${message}'), [
-            'message' => [
-                'log' => '<div class="notif_newTurn">${turn}</div>',
-                'args' => [
-                    'turn' => clienttranslate('New Trick'),
-                    'i18n' => ['turn']
-                ],
-                'type' => 'newRound'
-            ]
-        ]);
+        game::$instance->notifyNewTrick();
     }
 
     //////////////////////// FIRST MATE CON (extension) ///////////////////////////////
@@ -1414,6 +1315,7 @@ trait PiratesTrait  // ATTENTION
     {
         if ($varg1 == 'pass') {
             game::$instance->setGameStateValue("con_powers", 0);
+            game::$instance->notifyNewTrick();
             return;
         }
         $n = intval(substr($varg1, 4));
