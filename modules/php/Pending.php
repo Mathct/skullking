@@ -35,7 +35,7 @@ class Pending
 
         /// PREFERENCE DE CONFIRMATION
 
-        $this->player_pref_confirm = game::$instance->userPreferences->get($this->player_id, 100);
+        $this->player_pref_confirm = game::$instance->userPreferences->get($this->player_id, 100) ?? 1;
     }
 
     function argPlayCard($parg1, $parg2)

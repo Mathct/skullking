@@ -1808,81 +1808,55 @@ class Game extends Table
 
     public function actSelect(string $arg1)
     {
-
-        if ($this->gamestate->getCurrentMainState()->name == "playerTurnMulti") {
-
-            $player_id = (int)$this->getCurrentPlayerId();
-            $player_name = self::getPlayerNameById($player_id);
-
-            $explode = explode('_', $arg1);
-            $bet = $explode[1];
-
-            game::$instance->DbQuery("UPDATE `player` set `player_bid` = $bet WHERE `player_id` = '{$player_id}'");
-
-            $bet = self::getUniqueValueFromDB("SELECT `player_bid` FROM `player` WHERE `player_id`={$player_id}");
-            if($bet == -1)
-            {
-                $this->gamestate->nextPrivateState($player_id, "same");
-            }
-            else
-            {
-                $this->gamestate->nextPrivateState($player_id, "confirmbid");
-            }
-
-            
+        if ($this->gamestate->getCurrentMainState()->name === "playerTurnMulti") {
+            $this->selectBid((int) $this->getCurrentPlayerId(), (int) explode('_', $arg1)[1]);
         } else {
-            self::checkArgs($arg1);
-
-            $pending =  self::getObjectFromDB("SELECT* FROM `pending` order by `id` desc limit 1");
-            $this->callPending($pending, true, $arg1);
-            self::DbQuery("DELETE FROM `pending` WHERE `id`=" . $pending['id']);
-            //$this->giveExtraTime(self::getActivePlayerId());
-            $this->gamestate->nextState('next');
+            $this->checkArgs($arg1);
+            $this->playPendingMove($arg1);
         }
     }
 
     public function actButton(string $arg1)
     {
-
-        self::checkArgs($arg1);
-
-        $pending =  self::getObjectFromDB("SELECT* FROM `pending` order by `id` desc limit 1");
-        $this->callPending($pending, true, $arg1);
-        self::DbQuery("DELETE FROM `pending` WHERE `id`=" . $pending['id']);
-        //$this->giveExtraTime(self::getActivePlayerId());
-        $this->gamestate->nextState('next');
+        $this->checkArgs($arg1);
+        $this->playPendingMove($arg1);
     }
-
 
     public function actConfirmBid(string $arg1)
     {
-        if ($arg1 == 'no') {
-            $player_id = (int)$this->getCurrentPlayerId();
-            $player_name = self::getPlayerNameById($player_id);
-
-            game::$instance->DbQuery("UPDATE `player` set `player_bid` = -1 WHERE `player_id` = '{$player_id}'");
-
-            $this->gamestate->nextPrivateState($player_id, "backtochoosebid");
-        }
-
-        if ($arg1 == 'yes') {
-            $player_id = (int)$this->getCurrentPlayerId();
-            $player_name = self::getPlayerNameById($player_id);
-
-            game::$instance->DbQuery("UPDATE `player` set `player_bid_validated` = 1 WHERE `player_id` = '{$player_id}'");
-
-            $this->giveExtraTime($player_id);
-            $this->gamestate->setPlayerNonMultiactive($player_id, 'next');
+        if ($arg1 === 'no') {
+            $playerId = (int) $this->getCurrentPlayerId();
+            $this->DbQuery("UPDATE `player` SET `player_bid` = -1 WHERE `player_id` = {$playerId}");
+            $this->gamestate->nextPrivateState($playerId, "backtochoosebid");
+        } elseif ($arg1 === 'yes') {
+            $this->confirmBid((int) $this->getCurrentPlayerId());
         }
     }
 
     public function actValidate_Multi_Bendt(string $arg1)
     {
+        $this->playPendingMove($arg1);
+    }
 
-        $pending =  self::getObjectFromDB("SELECT* FROM `pending` order by `id` desc limit 1");
-        $this->callPending($pending, true, $arg1);
-        self::DbQuery("delete from `pending` where `id`=" . $pending['id']);
+    private function playPendingMove(string $move): void
+    {
+        $pending = $this->getObjectFromDB("SELECT * FROM `pending` ORDER BY `id` DESC LIMIT 1");
+        $this->callPending($pending, true, $move);
+        $this->DbQuery("DELETE FROM `pending` WHERE `id` = " . $pending['id']);
         $this->gamestate->nextState('next');
+    }
+
+    private function selectBid(int $playerId, int $bid): void
+    {
+        $this->DbQuery("UPDATE `player` SET `player_bid` = {$bid} WHERE `player_id` = {$playerId}");
+        $this->gamestate->nextPrivateState($playerId, $bid === -1 ? 'same' : 'confirmbid');
+    }
+
+    private function confirmBid(int $playerId): void
+    {
+        $this->DbQuery("UPDATE `player` SET `player_bid_validated` = 1 WHERE `player_id` = {$playerId}");
+        $this->giveExtraTime($playerId);
+        $this->gamestate->setPlayerNonMultiactive($playerId, 'next');
     }
 
 
@@ -2338,28 +2312,56 @@ class Game extends Table
 
     protected function zombieTurn(array $state, int $active_player): void
     {
-        $state_name = $state["name"];
-
-        if ($state["type"] === "activeplayer") {
-            switch ($state_name) {
-                default: {
-                        $player_id = $this->getActivePlayerId();
-                        self::DbQuery("DELETE FROM `pending` WHERE `player_id` = {$player_id}");
-                        $this->gamestate->nextState("end");
-                        break;
-                    }
-            }
-
-            return;
+        $stateName = $state['name'];
+        if ($stateName === 'playerTurnMulti') {
+            $stateName = $this->gamestate->getCurrentState($active_player)->name;
         }
 
-        // Make sure player is in a non-blocking status for role turn.
-        if ($state["type"] === "multipleactiveplayer") {
-            //$this->gamestate->setPlayerNonMultiactive($active_player, '');
-            $this->gamestate->nextState("end");
-            return;
+        switch ($stateName) {
+            case 'playerTurn':
+                $this->zombie_playerTurn();
+                return;
+            case 'playerTurnMultiBid':
+                $this->zombie_playerTurnMultiBid($active_player);
+                return;
+            case 'playerTurnMultiConfirmBid':
+                $this->zombie_playerTurnMultiConfirmBid($active_player);
+                return;
         }
 
-        throw new VisibleSystemException("Zombie mode not supported at this game state: \"{$state_name}\".");
+        throw new VisibleSystemException("Zombie mode not supported at this game state: \"{$stateName}\".");
+    }
+
+    private function zombie_playerTurn(): void
+    {
+        $args = $this->argPlayerTurn();
+        // Confirm choices and skip buttons that reopen the previous choice.
+        $buttons = array_diff($args['buttons'], ['no', 'cancel']);
+        $moves = array_merge($args['selectable'], $buttons);
+        $move = $moves[\bga_rand(0, count($moves) - 1)];
+
+        if ($move === 'validatemulti') {
+            // Bendt requires two distinct hand cards, encoded as underscore-separated IDs.
+            $cards = $args['selectablemulti'];
+            [$firstCard] = array_splice($cards, \bga_rand(0, count($cards) - 1), 1);
+            $secondCard = $cards[\bga_rand(0, count($cards) - 1)];
+            $prefixLength = strlen('my_cards_item_');
+            $move = substr($firstCard, $prefixLength) . '_' . substr($secondCard, $prefixLength);
+        }
+
+        $this->playPendingMove($move);
+    }
+
+    private function zombie_playerTurnMultiBid(int $playerId): void
+    {
+        $bid = \bga_rand(0, $this->getGameStateValue('round_max_bid'));
+        $this->selectBid($playerId, $bid);
+        // The framework calls legacy private-state zombie handlers only once per turn.
+        $this->zombie_playerTurnMultiConfirmBid($playerId);
+    }
+
+    private function zombie_playerTurnMultiConfirmBid(int $playerId): void
+    {
+        $this->confirmBid($playerId);
     }
 }

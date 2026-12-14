@@ -35,7 +35,7 @@ $machinestates = [
         "type" => "activeplayer",
         "args" => "argPlayerTurn",
         "possibleactions" => ["actSelect", "actButton", "actValidate_Multi_Bendt", "actShowLastScore"],
-        "transitions" => ["next" => 2, "zombiePass" => 2, "end" => 99]
+        "transitions" => ["next" => 2, "end" => 99]
     ],
 
 
@@ -47,7 +47,7 @@ $machinestates = [
         "initialprivate" => 50,
         "action" => 'st_MultiPlayerActivation',
         "possibleactions" => ["actSelect", "actShowLastScore"],
-        "transitions" => ["next" => 5, "same" => 4, "zombiePass" => 4, "end" => 99]
+        "transitions" => ["next" => 5, "same" => 4, "end" => 99]
     ],
 
     50 => [
@@ -56,7 +56,7 @@ $machinestates = [
         "type" => "private",
         "args" => "argBid",
         "possibleactions" => ["actSelect", "actShowLastScore"],
-        "transitions" => ['confirmbid' => 51, "same" => 50, "zombiePass" => 4]
+        "transitions" => ['confirmbid' => 51, "same" => 50]
     ],
 
     51 => [
@@ -65,7 +65,7 @@ $machinestates = [
         "type" => "private",
         "args" => "argConfirm",
         "possibleactions" => ["actConfirmBid", "actShowLastScore"],
-        "transitions" => ['backtochoosebid' => 50, "zombiePass" => 4]
+        "transitions" => ['backtochoosebid' => 50]
     ],
 
     5 => [

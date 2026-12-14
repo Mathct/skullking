@@ -154,16 +154,6 @@ define(['dojo', 'dojo/_base/declare', 'ebg/core/gamegui'], (dojo, declare) => {
       }
     },
 
-    /*
-     * Play a given sound that should be first added in the tpl file
-     */
-    playSound(sound, playNextMoveSound = true) {
-      playSound(sound);
-      playNextMoveSound && this.disableNextMoveSound();
-    },
-
-
-
     /************************
      ******* SETTINGS ********
      ************************/

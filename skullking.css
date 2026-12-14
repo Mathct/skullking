@@ -49,9 +49,9 @@ body {
     font-style: normal;
     font-weight: normal;
     src: local('PeperoncinoSansThin400'),
-         url('img/PeperoncinoSansThin400.woff2') format('woff2'),
-         url('img/PeperoncinoSansThin400.woff') format('woff'),
-         url('img/PeperoncinoSansThin400.otf') format('opentype');
+         url('fonts/PeperoncinoSansThin400.woff2') format('woff2'),
+         url('fonts/PeperoncinoSansThin400.woff') format('woff'),
+         url('fonts/PeperoncinoSansThin400.otf') format('opentype');
   }
   
   @font-face {
@@ -59,9 +59,9 @@ body {
     font-style: normal;
     font-weight: normal;
     src: local('IM_FELL_English_SC'),
-         url('img/IM_FELL_English_SC.woff2') format('woff2'),
-         url('img/IM_FELL_English_SC.woff') format('woff'),
-         url('img/IM_FELL_English_SC.ttf') format('truetype');
+         url('fonts/IM_FELL_English_SC.woff2') format('woff2'),
+         url('fonts/IM_FELL_English_SC.woff') format('woff'),
+         url('fonts/IM_FELL_English_SC.ttf') format('truetype');
   }
   
   @font-face {
@@ -69,9 +69,9 @@ body {
     font-style: normal;
     font-weight: normal;
     src: local('GothamMedium'),
-         url('img/GothamMedium.woff2') format('woff2'),
-         url('img/GothamMedium.woff') format('woff'),
-         url('img/GothamMedium.ttf') format('truetype');
+         url('fonts/GothamMedium.woff2') format('woff2'),
+         url('fonts/GothamMedium.woff') format('woff'),
+         url('fonts/GothamMedium.ttf') format('truetype');
   }
 
 

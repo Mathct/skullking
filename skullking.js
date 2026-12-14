@@ -1606,7 +1606,7 @@ define(["dojo", "dojo/_base/declare", "ebg/core/gamegui", "ebg/counter", "ebg/st
     },
 
     notif_score: function (args) {
-      this.scoreCtrl[args.playerid].toValue(args.score);
+      this.bga.playerPanels.getScoreCounter(args.playerid).toValue(args.score);
     },
 
     notif_scoreButton: function (args) {
