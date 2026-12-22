@@ -100,7 +100,7 @@
                 "tmdisplay": "Expansion",
                 "description": "Playing with base game + expansion",
                 "nobeginner": true,
-                "alpha": true
+                "beta": true
             }
         },
         "default": 1
